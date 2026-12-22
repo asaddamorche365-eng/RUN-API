@@ -20,6 +20,19 @@ public class ChatActivity extends Activity {
     private static final int BG = 0xff0b0b0f, CARD = 0xff17171e, LINE = 0xff272732, TXT = 0xfff2f2f7, DIM = 0xff8b8b99, ACC = 0xff7c5cff;
     private static final String SYS = "You are an expert coding assistant. Give complete files, not fragments. Start every file code block with the language and the file path, like ```js src/app.js";
 
+    private static final String REDESIGN = "Redesign the UI of my Android app MEMOO (Kotlin, Jetpack Compose). The app does AI X (Twitter) replies, collects X links from Telegram, and has chat.\n"
+            + "Design: modern dark theme, one consistent colour and shape system, smooth animations (screen transitions, press scale, list item enter, typing and loading states). Animate only transform and alpha where possible.\n"
+            + "Rules: change only the UI. Keep every feature, button, function signature, state and data call working. Add no new libraries. Keep the name MEMOO. "
+            + "Give each changed file complete, with its exact path. If a file you need is not attached, ask for it instead of guessing.\n\nThis step: ";
+    // Button label, task, then the files under ui/ that the task needs
+    private static final String[][] PARTS = {
+            {"1. Theme, nav bar, icon", "new theme, animated bottom nav bar and matching icons for every section.", "theme/Theme.kt", "components/GlassNavBar.kt", "components/Ui.kt", "MemooApp.kt"},
+            {"2. Chat box", "animated chat screen: message bubbles, typing indicator, input box and send button.", "theme/Theme.kt", "screens/DirectChatScreen.kt"},
+            {"3. AI X Reply", "animated X reply screen, post preview and reply cards.", "theme/Theme.kt", "screens/ReplyScreen.kt", "screens/PostPreviewCard.kt", "screens/ReplyFileCard.kt"},
+            {"4. TG link collect", "animated Telegram link collect screens with live progress and collected count.", "theme/Theme.kt", "screens/TgScreen.kt", "screens/TelegramScreen.kt"},
+            {"5. Settings", "animated settings screen with an icon for each setting.", "theme/Theme.kt", "screens/SettingsScreen.kt"}};
+    private static final String APP = "asaddamorche365-eng/x-reply-apk";
+
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private JSONArray msgs = new JSONArray();
@@ -283,12 +296,12 @@ public class ChatActivity extends Activity {
         showFiles();
         list.removeAllViews();
         if (msgs.length() == 0) {
-            TextView hello = bold("Ki banabo?", 26);
+            TextView hello = bold("MEMOO new UI", 24);
             hello.setGravity(Gravity.CENTER);
-            hello.setPadding(0, dp(90), 0, dp(20));
+            hello.setPadding(0, dp(40), 0, dp(16));
             list.addView(hello);
-            for (String s : new String[]{"Ekta landing page banao", "Ei code er bug khuje dao", "Ekta Chrome extension banao"}) {
-                TextView c = chip(s, v -> input.setText(s));
+            for (String[] part : PARTS) {
+                TextView c = chip(part[0], v -> preset(part));
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
                 p.setMargins(0, dp(8), 0, 0);
                 list.addView(c, p);
@@ -500,6 +513,35 @@ public class ChatActivity extends Activity {
 
     // ---- GitHub ----
 
+    private void preset(String[] part) {
+        if (busy) return;
+        if (pref("token").isEmpty()) { toast("Age GitHub token dao"); github(); return; }
+        put("repo", APP);
+        put("branch", "main");
+        attached.clear();
+        showFiles();
+        LinkedHashMap<String, String> got = new LinkedHashMap<>();
+        background(() -> {
+            for (int i = 2; i < part.length; i++) {
+                String path = "app/src/main/java/com/memoo/app/ui/" + part[i], url = "/repos/" + APP + "/contents/" + path;
+                String content;
+                // Earlier steps are committed to zcode-changes, so read from there first
+                try { content = api(url + "?ref=zcode-changes", "GET", null); }
+                catch (IOException e) {
+                    if (!(e instanceof FileNotFoundException) && !String.valueOf(e.getMessage()).startsWith("404")) throw e;
+                    content = api(url + "?ref=main", "GET", null);
+                }
+                got.put(path, content);
+            }
+            return "";
+        }, done -> {
+            attached.putAll(got);
+            input.setText(REDESIGN + part[1]);
+            showFiles();
+            toast("✓ File attach hoyeche, ebar ↑ chapo");
+        });
+    }
+
     private interface Job { String run() throws Exception; }
     private interface Done { void ok(String result) throws Exception; }
 
@@ -518,7 +560,7 @@ public class ChatActivity extends Activity {
     private String api(String path, String method, JSONObject send) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com" + path).openConnection();
         c.setRequestProperty("Authorization", "Bearer " + pref("token"));
-        c.setRequestProperty("Accept", path.contains("/git/blobs/") ? "application/vnd.github.raw+json" : "application/vnd.github+json");
+        c.setRequestProperty("Accept", path.contains("/git/blobs/") || path.contains("/contents/") ? "application/vnd.github.raw+json" : "application/vnd.github+json");
         c.setRequestMethod(method);
         if (send != null) write(c, send.toString());
         return body(c);
