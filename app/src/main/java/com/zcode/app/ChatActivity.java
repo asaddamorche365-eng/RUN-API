@@ -66,7 +66,7 @@ public class ChatActivity extends Activity {
         line.setBackgroundColor(LINE);
         root.addView(line, new LinearLayout.LayoutParams(-1, 1));
 
-        usage = text("", 11, DIM);
+        usage = text("", 13, TXT);
         usage.setGravity(Gravity.CENTER);
         usage.setPadding(0, dp(4), 0, 0);
         usage.setOnClickListener(v -> dialog("Token hisab 0 korbo?").setNegativeButton("Na", null)
@@ -80,10 +80,17 @@ public class ChatActivity extends Activity {
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        files = text("", 12, DIM);
-        files.setPadding(dp(20), dp(4), dp(20), 0);
-        files.setOnClickListener(v -> { attached.clear(); showFiles(); });
-        root.addView(files);
+        files = text("", 13, TXT);
+        files.setPadding(dp(14), dp(10), dp(14), dp(10));
+        GradientDrawable border = shape(CARD, 14);
+        border.setStroke(dp(1), ACC);
+        files.setBackground(border);
+        files.setMaxLines(8);
+        files.setOnClickListener(v -> dialog("Attach kora file baad dibo?").setMessage(String.join("\n", attached.keySet()))
+                .setNegativeButton("Na", null).setPositiveButton("Baad dao", (d, w) -> { attached.clear(); showFiles(); }).show());
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+        fp.setMargins(dp(12), dp(4), dp(12), 0);
+        root.addView(files, fp);
 
         LinearLayout bar = box(false);
         bar.setGravity(Gravity.BOTTOM);
@@ -149,7 +156,7 @@ public class ChatActivity extends Activity {
         long chat = 0;
         for (int i = 0; i < msgs.length(); i++) chat += msgs.optJSONObject(i).optLong("in") + msgs.optJSONObject(i).optLong("out");
         long in = prefs.getLong("in", 0), out = prefs.getLong("out", 0);
-        usage.setText(in + out == 0 ? "" : "Ei chat: " + count(chat) + " token · Mot: " + count(in + out) + " (in " + count(in) + " / out " + count(out) + ")");
+        usage.setText("Khoroch — ei chat: " + count(chat) + " · mot: " + count(in + out) + " token\nPorer message e jabe ≈" + count(estimate()) + " token");
     }
 
     private void history() {
@@ -252,8 +259,23 @@ public class ChatActivity extends Activity {
     }
 
     private void showFiles() {
-        files.setText(attached.isEmpty() ? "" : "📎 " + (attached.size() > 3 ? attached.size() + " file" : String.join(", ", attached.keySet())) + "   ✕");
+        long chars = 0;
+        StringBuilder names = new StringBuilder();
+        for (Map.Entry<String, String> f : attached.entrySet()) {
+            chars += f.getValue().length();
+            names.append("\n• ").append(f.getKey().substring(f.getKey().lastIndexOf('/') + 1));
+        }
+        files.setText("✓ " + attached.size() + " ta file attach hoyeche (≈" + count(chars / 4) + " token)" + names);
         files.setVisibility(attached.isEmpty() ? View.GONE : View.VISIBLE);
+        showUsage();
+    }
+
+    // Rough size of the next request: about 4 characters per token
+    private long estimate() {
+        long chars = SYS.length() + pref("rules").length();
+        for (int i = 0; i < msgs.length(); i++) chars += msgs.optJSONObject(i).optString("content").length();
+        for (String f : attached.values()) chars += f.length();
+        return chars / 4;
     }
 
     private void render() {
@@ -277,7 +299,7 @@ public class ChatActivity extends Activity {
             boolean user = m.optString("role").equals("user");
             LinearLayout b = bubble(user);
             fill(b, m.optString(user ? "show" : "content", m.optString("content")), !user);
-            if (m.has("in")) b.addView(text(count(m.optLong("in")) + " in · " + count(m.optLong("out")) + " out", 11, DIM));
+            if (!user) b.addView(text(m.has("in") ? "Token: " + count(m.optLong("in")) + " in + " + count(m.optLong("out")) + " out = " + count(m.optLong("in") + m.optLong("out")) : "Token hisab ashe ni", 12, ACC));
         }
         showUsage();
         bottom();
@@ -413,6 +435,7 @@ public class ChatActivity extends Activity {
         busy = true;
         stopped = false;
         send.setText("■");
+        usage.setText("Pathano hocche ≈" + count(estimate()) + " token...");
         LinearLayout out = bubble(false);
         out.addView(text("Vabchi...", 15, DIM));
         new Thread(() -> {
@@ -559,7 +582,7 @@ public class ChatActivity extends Activity {
                             for (int i = 0; i < picked.length; i++)
                                 if (picked[i]) got.put(paths.get(i), api("/repos/" + repo + "/git/blobs/" + shas.get(i), "GET", null));
                             return "";
-                        }, done -> { attached.putAll(got); showFiles(); });
+                        }, done -> { attached.putAll(got); showFiles(); toast("✓ " + got.size() + " ta file attach hoyeche"); });
                     }).show();
         });
     }
