@@ -177,7 +177,7 @@ public class ChatActivity extends Activity {
                 t.setBackground(round(0xff08060f));
                 t.setPadding(dp(10), dp(10), dp(10), dp(10));
                 b.addView(button("Copy code", v -> {
-                    ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("code", s));
+                    ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("code", s));
                     toast("Copy hoyeche");
                 }));
             }

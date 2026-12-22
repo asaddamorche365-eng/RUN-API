@@ -215,7 +215,7 @@ async function ghFetch(url, opt = {}) {
     ...opt, cache:'no-store',
     headers:{authorization:'Bearer ' + gh.token, accept: opt.accept || 'application/vnd.github+json'}
   });
-  if (!res.ok) { const e = new Error('GitHub ' + res.status + ': ' + (await res.text()).slice(0, 200)); e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error(res.status === 401 ? 'GitHub token ta bhul, adha ba expire. Token box khali kore abar puro token paste koro.' : 'GitHub ' + res.status + ': ' + (await res.text()).slice(0, 200)); e.status = res.status; throw e; }
   return opt.accept ? res.text() : res.json();
 }
 const api = (path, opt) => ghFetch('/repos/' + gh.repo + path, opt);
@@ -310,7 +310,7 @@ async function showFiles() {
 }
 $('ghBtn').onclick = () => { $('ghToken').value = gh.token; $('gh').showModal(); showRepos(); };
 $('ghClose').onclick = () => $('gh').close();
-$('ghToken').onchange = () => { if ($('ghToken').value.trim() === gh.token) return; gh = {token:$('ghToken').value.trim(), repo:'', branch:''}; store('zc_gh', gh); $('ghRepo').textContent = ''; $('ghBranch').textContent = ''; showRepos(); };
+$('ghToken').onchange = () => { $('ghToken').value = $('ghToken').value.replace(/[^A-Za-z0-9_]/g, ''); if ($('ghToken').value.trim() === gh.token) return; gh = {token:$('ghToken').value.trim(), repo:'', branch:''}; store('zc_gh', gh); $('ghRepo').textContent = ''; $('ghBranch').textContent = ''; showRepos(); };
 $('ghRepo').onchange = () => { gh.repo = $('ghRepo').value; gh.branch = ''; store('zc_gh', gh); $('ghBranch').textContent = ''; $('ghList').textContent = ''; if (gh.repo) showBranches(); };
 $('ghBranch').onchange = () => { gh.branch = $('ghBranch').value; store('zc_gh', gh); showFiles().catch(e => note('❌ ' + e.message)); };
 $('ghFilter').oninput = e => [...$('ghList').children].forEach(r => r.hidden = !r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
