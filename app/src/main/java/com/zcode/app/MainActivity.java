@@ -124,6 +124,6 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(!d)return false;d.close();return true})()",
-                closed -> { if (!"true".equals(closed)) moveTaskToBack(true); });
+                closed -> { if (!"true".equals(closed)) finish(); });
     }
 }
