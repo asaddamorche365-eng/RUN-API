@@ -20,8 +20,12 @@ jobs:
       # Reuse one signing key so a new build installs over the old one
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: ~/signing
+          key: zcode-keystore-v2
+      - run: |
+          mkdir -p ~/signing
+          test -f ~/signing/zcode.keystore || keytool -genkeypair -keystore ~/signing/zcode.keystore -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ZCode"
+          echo "ZCODE_KEYSTORE=$HOME/signing/zcode.keystore" >> "$GITHUB_ENV"
       - run: gradle assembleDebug --no-daemon
       - run: cp app/build/outputs/apk/debug/app-debug.apk ZCode.apk
       - run: gh release create "v1.$GITHUB_RUN_NUMBER" ZCode.apk --title "Z Code 1.$GITHUB_RUN_NUMBER" --notes "APK build" --target "$GITHUB_SHA"
