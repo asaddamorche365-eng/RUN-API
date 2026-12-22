@@ -4,8 +4,9 @@ import android.app.*;
 import android.content.*;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.*;
-import android.text.*;
+import android.text.InputType;
 import android.view.*;
 import android.widget.*;
 import org.json.*;
@@ -15,22 +16,18 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public class ChatActivity extends Activity {
-    private static final String[] NAMES = {"OpenRouter", "OpenAI", "Anthropic", "Gemini", "Groq", "DeepSeek", "xAI", "Mistral", "Together"};
-    private static final String[] URLS = {"https://openrouter.ai/api/v1", "https://api.openai.com/v1", "https://api.anthropic.com/v1",
-            "https://generativelanguage.googleapis.com/v1beta/openai", "https://api.groq.com/openai/v1", "https://api.deepseek.com/v1",
-            "https://api.x.ai/v1", "https://api.mistral.ai/v1", "https://api.together.xyz/v1"};
-    private static final int BG = 0xff111114, CARD = 0xff1a1a1f, TXT = 0xffececf1, DIM = 0xff8e8e99, ACC = 0xff8b5cf6;
-    private static final String SYS = "You are an expert coding assistant. Always give complete files, not fragments.";
+    private static final String[] MODELS = {"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6-astra"};
+    private static final int BG = 0xff0b0b0f, CARD = 0xff17171e, LINE = 0xff272732, TXT = 0xfff2f2f7, DIM = 0xff8b8b99, ACC = 0xff7c5cff;
+    private static final String SYS = "You are an expert coding assistant. Give complete files, not fragments. Start every file code block with the language and the file path, like ```js src/app.js";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
-    private JSONObject keys;
-    private JSONArray msgs;
-    private String provider, model;
+    private JSONArray msgs = new JSONArray();
+    private final LinkedHashMap<String, String> attached = new LinkedHashMap<>();
     private LinearLayout list;
     private ScrollView scroll;
     private EditText input;
-    private Button send, modelBtn;
+    private TextView send, modelChip, files;
     private volatile HttpURLConnection live;
     private volatile boolean stopped;
     private boolean busy;
@@ -40,52 +37,80 @@ public class ChatActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("chat", MODE_PRIVATE);
         try {
-            keys = new JSONObject(prefs.getString("keys", "{}"));
             msgs = new JSONArray(prefs.getString("msgs", "[]"));
-        } catch (JSONException e) {
-            keys = new JSONObject();
-            msgs = new JSONArray();
-        }
-        provider = prefs.getString("provider", "");
-        model = prefs.getString("model", "");
+            // Carry over the OpenAI key saved by the previous version
+            JSONObject old = new JSONObject(prefs.getString("keys", "{}")).optJSONObject("OpenAI");
+            if (old != null && pref("key").isEmpty()) put("key", old.getString("key"));
+        } catch (JSONException ignored) { }
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
 
-        LinearLayout root = box(LinearLayout.VERTICAL);
+        LinearLayout root = box(true);
         root.setBackgroundColor(BG);
-        LinearLayout top = box(LinearLayout.HORIZONTAL);
-        top.setPadding(dp(12), dp(8), dp(12), 0);
-        TextView title = text("Z Code", 18, ACC);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        top.addView(button("New", v -> { if (!busy) { msgs = new JSONArray(); save(); render(); } }));
-        top.addView(button("API key", v -> keyDialog()));
-        top.addView(button("Tools", v -> startActivity(new Intent(this, MainActivity.class))));
+        LinearLayout top = box(false);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(10), dp(10), dp(10));
+        LinearLayout brand = box(true);
+        brand.addView(bold("Z Code", 20));
+        modelChip = text("", 13, ACC);
+        modelChip.setOnClickListener(v -> pickModel());
+        modelChip.setPadding(0, dp(2), dp(12), dp(4));
+        brand.addView(modelChip);
+        top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        top.addView(chip("＋", v -> { if (!busy) { msgs = new JSONArray(); attached.clear(); persist(); render(); } }));
+        top.addView(chip("GitHub", v -> github()));
+        top.addView(chip("⚙", v -> settings()));
         root.addView(top);
-        modelBtn = button("", v -> pickModel());
-        root.addView(modelBtn, new LinearLayout.LayoutParams(-1, -2));
+        View line = new View(this);
+        line.setBackgroundColor(LINE);
+        root.addView(line, new LinearLayout.LayoutParams(-1, 1));
 
         scroll = new ScrollView(this);
-        list = box(LinearLayout.VERTICAL);
-        list.setPadding(dp(12), dp(8), dp(12), dp(8));
+        scroll.setFillViewport(true);
+        list = box(true);
+        list.setPadding(dp(16), dp(14), dp(16), dp(8));
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout bottom = box(LinearLayout.HORIZONTAL);
-        bottom.setPadding(dp(10), dp(6), dp(10), dp(10));
-        input = field("Ki banabo, bolo...");
-        input.setMaxLines(5);
-        bottom.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        send = button("Send", v -> send());
-        bottom.addView(send);
-        root.addView(bottom);
+        files = text("", 12, DIM);
+        files.setPadding(dp(20), dp(4), dp(20), 0);
+        files.setOnClickListener(v -> { attached.clear(); showFiles(); });
+        root.addView(files);
+
+        LinearLayout bar = box(false);
+        bar.setGravity(Gravity.BOTTOM);
+        bar.setBackground(shape(CARD, 26));
+        bar.setPadding(dp(6), dp(4), dp(6), dp(4));
+        input = new EditText(this);
+        input.setHint("Ki banabo, bolo...");
+        input.setTextColor(TXT);
+        input.setHintTextColor(DIM);
+        input.setBackground(null);
+        input.setMaxLines(6);
+        input.setPadding(dp(14), dp(11), dp(8), dp(11));
+        bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        send = text("↑", 22, TXT);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(shape(ACC, 22));
+        send.setOnClickListener(v -> send());
+        bar.addView(send, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(dp(12), dp(6), dp(12), dp(10));
+        root.addView(bar, p);
         setContentView(root);
         render();
     }
 
+    private String pref(String k) { return prefs.getString(k, ""); }
+    private void put(String k, String v) { prefs.edit().putString(k, v).apply(); }
+    private void persist() { put("msgs", msgs.toString()); }
+    private String model() { return prefs.getString("astra", MODELS[0]); }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
-    private LinearLayout box(int orientation) {
+    private LinearLayout box(boolean vertical) {
         LinearLayout l = new LinearLayout(this);
-        l.setOrientation(orientation);
+        l.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         return l;
     }
 
@@ -94,231 +119,182 @@ public class ChatActivity extends Activity {
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
+        t.setLineSpacing(0, 1.15f);
         return t;
     }
 
-    private GradientDrawable round(int color) {
+    private TextView bold(String s, int size) {
+        TextView t = text(s, size, TXT);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private GradientDrawable shape(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(14));
+        d.setCornerRadius(dp(radius));
         return d;
     }
 
-    private Button button(String label, View.OnClickListener click) {
-        Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextColor(TXT);
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setPadding(dp(12), 0, dp(12), 0);
-        b.setOnClickListener(click);
-        return b;
+    private TextView chip(String label, View.OnClickListener click) {
+        TextView t = text(label, 14, TXT);
+        t.setBackground(shape(CARD, 18));
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(dp(40));
+        t.setPadding(dp(12), dp(8), dp(12), dp(8));
+        t.setOnClickListener(click);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.setMargins(dp(6), 0, 0, 0);
+        t.setLayoutParams(p);
+        return t;
     }
 
-    private EditText field(String hint) {
+    private EditText field(String hint, String value, boolean secret) {
         EditText e = new EditText(this);
         e.setHint(hint);
+        e.setText(value);
         e.setTextColor(TXT);
         e.setHintTextColor(DIM);
-        e.setBackground(round(CARD));
-        e.setPadding(dp(14), dp(10), dp(14), dp(10));
+        if (secret) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         return e;
     }
 
-    private AlertDialog.Builder dialog() {
-        return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
+    private AlertDialog.Builder dialog(String title) {
+        return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
     }
 
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    private LinearLayout form(View... views) {
+        LinearLayout l = box(true);
+        l.setPadding(dp(20), dp(8), dp(20), 0);
+        for (View v : views) l.addView(v);
+        return l;
+    }
 
-    private void save() {
-        prefs.edit().putString("keys", keys.toString()).putString("msgs", msgs.toString())
-                .putString("provider", provider).putString("model", model).apply();
+    private void showFiles() {
+        files.setText(attached.isEmpty() ? "" : "📎 " + String.join(", ", attached.keySet()) + "   ✕");
+        files.setVisibility(attached.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void render() {
-        modelBtn.setText(model.isEmpty() ? "Model select koro ▾" : provider + " · " + model + " ▾");
+        modelChip.setText(model() + " ▾");
+        showFiles();
         list.removeAllViews();
+        if (msgs.length() == 0) {
+            TextView hello = bold("Ki banabo?", 26);
+            hello.setGravity(Gravity.CENTER);
+            hello.setPadding(0, dp(90), 0, dp(20));
+            list.addView(hello);
+            for (String s : new String[]{"Ekta landing page banao", "Ei code er bug khuje dao", "Ekta Chrome extension banao"}) {
+                TextView c = chip(s, v -> input.setText(s));
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                p.setMargins(0, dp(8), 0, 0);
+                list.addView(c, p);
+            }
+        }
         for (int i = 0; i < msgs.length(); i++) {
             JSONObject m = msgs.optJSONObject(i);
-            bubble(m.optString("content"), m.optString("role").equals("user"));
+            boolean user = m.optString("role").equals("user");
+            fill(bubble(user), m.optString(user ? "show" : "content", m.optString("content")), !user);
         }
         bottom();
     }
 
     private void bottom() { scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); }
 
-    // Text between ``` fences becomes a monospace card with a copy button
-    private LinearLayout bubble(String content, boolean user) {
-        LinearLayout b = box(LinearLayout.VERTICAL);
+    private LinearLayout bubble(boolean user) {
+        LinearLayout b = box(true);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(user ? -2 : -1, -2);
+        p.setMargins(user ? dp(48) : 0, 0, 0, dp(16));
         if (user) {
-            b.setBackground(round(CARD));
-            b.setPadding(dp(12), dp(8), dp(12), dp(8));
+            p.gravity = Gravity.END;
+            b.setBackground(shape(ACC, 18));
+            b.setPadding(dp(14), dp(10), dp(14), dp(10));
         }
-        fill(b, content);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(user ? dp(36) : 0, 0, 0, dp(12));
         list.addView(b, p);
         return b;
     }
 
-    private void fill(LinearLayout b, String content) {
+    private void fill(LinearLayout b, String content, boolean reply) {
         b.removeAllViews();
+        LinkedHashMap<String, String> named = new LinkedHashMap<>();
         String[] parts = content.split("```", -1);
         for (int i = 0; i < parts.length; i++) {
-            boolean code = i % 2 == 1;
-            String s = code ? parts[i].substring(parts[i].indexOf('\n') + 1) : parts[i].trim();
-            if (s.isEmpty()) continue;
-            TextView t = text(s, code ? 12 : 15, TXT);
+            if (i % 2 == 0) {
+                if (parts[i].trim().isEmpty()) continue;
+                TextView t = text(parts[i].trim(), 15, TXT);
+                t.setTextIsSelectable(true);
+                b.addView(t);
+                continue;
+            }
+            int nl = parts[i].indexOf('\n');
+            if (nl < 0) continue;
+            String head = parts[i].substring(0, nl).trim(), code = parts[i].substring(nl + 1);
+            int space = head.indexOf(' ');
+            String path = space < 0 ? "" : head.substring(space + 1).trim();
+            // Only closed blocks with a safe relative path can be committed
+            if (i < parts.length - 1 && !path.isEmpty() && !path.startsWith("/") && !path.contains("..") && !path.startsWith(".git/")) named.put(path, code);
+            LinearLayout card = box(true);
+            card.setBackground(shape(CARD, 12));
+            LinearLayout bar = box(false);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setPadding(dp(12), dp(4), dp(4), dp(4));
+            bar.addView(text(path.isEmpty() ? head : path, 12, DIM), new LinearLayout.LayoutParams(0, -2, 1));
+            bar.addView(chip("Copy", v -> {
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("code", code));
+                toast("Copy hoyeche");
+            }));
+            card.addView(bar);
+            HorizontalScrollView wide = new HorizontalScrollView(this);
+            TextView t = text(code, 12, TXT);
+            t.setTypeface(Typeface.MONOSPACE);
             t.setTextIsSelectable(true);
-            if (code) {
-                t.setTypeface(Typeface.MONOSPACE);
-                t.setBackground(round(0xff08060f));
-                t.setPadding(dp(10), dp(10), dp(10), dp(10));
-                b.addView(button("Copy code", v -> {
-                    ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("code", s));
-                    toast("Copy hoyeche");
-                }));
-            }
-            b.addView(t);
+            t.setPadding(dp(12), dp(4), dp(12), dp(12));
+            wide.addView(t);
+            card.addView(wide);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.setMargins(0, dp(8), 0, dp(8));
+            b.addView(card, p);
         }
-    }
-
-    private void keyDialog() {
-        LinearLayout form = box(LinearLayout.VERTICAL);
-        form.setPadding(dp(20), dp(10), dp(20), 0);
-        EditText key = field("API key paste koro");
-        key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        Spinner pick = new Spinner(this);
-        pick.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, NAMES));
-        key.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            public void afterTextChanged(Editable e) {
-                String k = e.toString().trim();
-                String[] prefix = {"sk-or-", "sk-proj-", "sk-ant-", "AIza", "gsk_", "", "xai-"};
-                for (int i = 0; i < prefix.length; i++)
-                    if (!prefix[i].isEmpty() && k.startsWith(prefix[i])) pick.setSelection(i);
-            }
-        });
-        form.addView(key);
-        form.addView(pick);
-        dialog().setTitle("API key").setView(form).setNegativeButton("Close", null)
-                .setPositiveButton("Add", (d, w) -> addKey(pick.getSelectedItemPosition(), key.getText().toString().trim())).show();
-    }
-
-    private void addKey(int i, String key) {
-        if (key.isEmpty()) return;
-        String name = NAMES[i];
-        toast("Model load hocche...");
-        new Thread(() -> {
-            JSONArray models = new JSONArray();
-            String error = null;
-            try {
-                HttpURLConnection c = open(name, URLS[i] + "/models" + (name.equals("Anthropic") ? "?limit=1000" : ""), key);
-                String body = read(c);
-                JSONArray data = body.startsWith("[") ? new JSONArray(body) : new JSONObject(body).getJSONArray("data");
-                List<String> ids = new ArrayList<>();
-                for (int n = 0; n < data.length(); n++) {
-                    String id = data.getJSONObject(n).getString("id").replaceFirst("^models/", "");
-                    if (!id.matches("(?i).*(embed|whisper|tts|dall-e|moderation|image|audio|transcribe|realtime|sora).*")) ids.add(id);
-                }
-                Collections.sort(ids);
-                models = new JSONArray(ids);
-            } catch (Exception e) {
-                error = e.getMessage();
-            }
-            JSONArray found = models;
-            String problem = error;
-            ui.post(() -> {
-                try {
-                    // 401 is a wrong key. Anything else: keep the key so a model name can be typed.
-                    if (problem != null && problem.startsWith("401")) { show(name + ": key thik na", problem); return; }
-                    keys.put(name, new JSONObject().put("key", key).put("base", URLS[i]).put("models", found));
-                    provider = name;
-                    model = "";
-                    save();
-                    render();
-                    if (problem != null) show(name + ": model list ashe ni. Model er nam likhe dao.", problem);
-                    else pickModel();
-                } catch (JSONException e) { toast(e.getMessage()); }
-            });
-        }).start();
-    }
-
-    private void show(String title, String message) {
-        dialog().setTitle(title).setMessage(message).setPositiveButton("OK", (d, w) -> { if (!message.startsWith("401")) pickModel(); }).show();
+        if (reply && !named.isEmpty()) b.addView(chip("⬆ " + named.size() + " file GitHub e commit koro", v -> commit(named)));
     }
 
     private void pickModel() {
-        if (keys.length() == 0) { keyDialog(); return; }
-        List<String> all = new ArrayList<>();
-        for (Iterator<String> it = keys.keys(); it.hasNext(); ) {
-            String name = it.next();
-            JSONArray m = keys.optJSONObject(name).optJSONArray("models");
-            for (int i = 0; i < m.length(); i++) all.add(name + " · " + m.optString(i));
-        }
-        LinearLayout form = box(LinearLayout.VERTICAL);
-        EditText search = field("Search, ba model er nam likho");
-        ListView view = new ListView(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>(all));
-        view.setAdapter(adapter);
-        form.addView(search);
-        form.addView(view, new LinearLayout.LayoutParams(-1, dp(320)));
-        AlertDialog d = dialog().setTitle("Model").setView(form).setNegativeButton("Close", null)
-                .setPositiveButton("Lekha nam use koro", (x, w) -> {
-                    String typed = search.getText().toString().trim();
-                    if (typed.isEmpty() || !keys.has(provider)) return;
-                    model = typed;
-                    save();
-                    render();
-                }).create();
-        search.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            public void onTextChanged(CharSequence s, int a, int b, int c) { adapter.getFilter().filter(s); }
-            public void afterTextChanged(Editable e) { }
-        });
-        view.setOnItemClickListener((p, v, pos, id) -> {
-            String[] s = adapter.getItem(pos).split(" · ", 2);
-            provider = s[0];
-            model = s[1];
-            save();
-            render();
-            d.dismiss();
-        });
-        d.show();
+        dialog("Model").setItems(MODELS, (d, i) -> { put("astra", MODELS[i]); modelChip.setText(model() + " ▾"); }).show();
     }
 
-    private HttpURLConnection open(String name, String url, String key) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(20000);
-        c.setReadTimeout(180000);
-        c.setRequestProperty("Content-Type", "application/json");
-        if (name.equals("Anthropic")) {
-            c.setRequestProperty("x-api-key", key);
-            c.setRequestProperty("anthropic-version", "2023-06-01");
-        } else c.setRequestProperty("Authorization", "Bearer " + key);
-        return c;
+    private void settings() {
+        EditText key = field("OpenAI API key", pref("key"), true);
+        EditText rules = field("Niyom (AI sobsomoy manbe)", pref("rules"), false);
+        dialog("Settings").setView(form(key, rules)).setNegativeButton("Close", null)
+                .setPositiveButton("Save", (d, w) -> {
+                    put("key", key.getText().toString().replaceAll("\\s", ""));
+                    put("rules", rules.getText().toString().trim());
+                }).show();
     }
 
     private static BufferedReader reader(HttpURLConnection c) throws IOException {
         int code = c.getResponseCode();
         if (code < 300) return new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
-        StringBuilder s = new StringBuilder(code + ": ");
+        StringBuilder s = new StringBuilder();
         InputStream err = c.getErrorStream();
         if (err != null) try (BufferedReader r = new BufferedReader(new InputStreamReader(err, StandardCharsets.UTF_8))) {
-            for (String line; (line = r.readLine()) != null && s.length() < 500; ) s.append(line.trim());
+            for (String line; (line = r.readLine()) != null && s.length() < 600; ) s.append(line.trim());
         }
-        throw new IOException(s.toString());
+        throw new IOException(code + ": " + s);
     }
 
-    private static String read(HttpURLConnection c) throws IOException {
+    private static String body(HttpURLConnection c) throws IOException {
         StringBuilder s = new StringBuilder();
         try (BufferedReader r = reader(c)) {
-            for (String line; (line = r.readLine()) != null; ) s.append(line);
+            for (String line; (line = r.readLine()) != null; ) s.append(line).append('\n');
         }
         return s.toString();
+    }
+
+    private static void write(HttpURLConnection c, String json) throws IOException {
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        try (OutputStream o = c.getOutputStream()) { o.write(json.getBytes(StandardCharsets.UTF_8)); }
     }
 
     private void send() {
@@ -328,74 +304,196 @@ public class ChatActivity extends Activity {
             if (c != null) new Thread(c::disconnect).start();
             return;
         }
-        String q = input.getText().toString().trim();
-        if (q.isEmpty()) return;
-        if (model.isEmpty() || !keys.has(provider)) { pickModel(); return; }
-        JSONObject p = keys.optJSONObject(provider);
-        String name = provider, body;
+        String q = input.getText().toString().trim(), key = pref("key");
+        if (q.isEmpty() && attached.isEmpty()) return;
+        if (key.isEmpty()) { settings(); return; }
+        String body;
         try {
-            msgs.put(new JSONObject().put("role", "user").put("content", q));
-            JSONObject b = new JSONObject().put("model", model).put("stream", true);
-            JSONArray history = new JSONArray();
-            if (name.equals("Anthropic")) b.put("system", SYS).put("max_tokens", 8192);
-            else history.put(new JSONObject().put("role", "system").put("content", SYS));
-            for (int i = 0; i < msgs.length(); i++) history.put(msgs.get(i));
-            body = b.put("messages", history).toString();
+            StringBuilder content = new StringBuilder();
+            for (Map.Entry<String, String> f : attached.entrySet())
+                content.append("File: ").append(f.getKey()).append("\n````\n").append(f.getValue()).append("\n````\n\n");
+            String show = attached.isEmpty() ? q : q + "\n📎 " + String.join(", ", attached.keySet());
+            msgs.put(new JSONObject().put("role", "user").put("content", content.append(q).toString()).put("show", show));
+            JSONArray history = new JSONArray().put(new JSONObject().put("role", "system").put("content", SYS + "\n" + pref("rules")));
+            for (int i = 0; i < msgs.length(); i++) {
+                JSONObject m = msgs.getJSONObject(i);
+                history.put(new JSONObject().put("role", m.getString("role")).put("content", m.getString("content")));
+            }
+            body = new JSONObject().put("model", model()).put("stream", true).put("messages", history).toString();
         } catch (JSONException e) { toast(e.getMessage()); return; }
+        LinkedHashMap<String, String> sent = new LinkedHashMap<>(attached);
+        attached.clear();
         input.setText("");
-        save();
+        persist();
         render();
         busy = true;
         stopped = false;
-        send.setText("Stop");
-        LinearLayout out = bubble("⏳ Vabchi...", false);
+        send.setText("■");
+        LinearLayout out = bubble(false);
+        out.addView(text("Vabchi...", 15, DIM));
         new Thread(() -> {
             StringBuilder answer = new StringBuilder();
             String error = null;
             try {
-                HttpURLConnection c = open(name, p.getString("base") + (name.equals("Anthropic") ? "/messages" : "/chat/completions"), p.getString("key"));
+                HttpURLConnection c = (HttpURLConnection) new URL("https://api.openai.com/v1/chat/completions").openConnection();
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(600000);
+                c.setRequestProperty("Authorization", "Bearer " + key);
                 live = c;
-                c.setDoOutput(true);
-                try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
+                write(c, body);
                 long last = 0;
                 try (BufferedReader r = reader(c)) {
                     for (String line; !stopped && (line = r.readLine()) != null; ) {
                         if (!line.startsWith("data:")) continue;
                         String data = line.substring(5).trim();
                         if (data.equals("[DONE]")) break;
-                        JSONObject j = new JSONObject(data);
-                        if (j.has("error")) throw new IOException(j.get("error").toString());
-                        JSONArray choices = j.optJSONArray("choices");
-                        JSONObject delta = choices != null && choices.length() > 0 ? choices.getJSONObject(0).optJSONObject("delta") : j.optJSONObject("delta");
-                        if (delta == null) continue;
-                        String key = delta.has("content") ? "content" : "text";
-                        if (!delta.isNull(key)) answer.append(delta.optString(key));
-                        if (System.currentTimeMillis() - last > 200) {
+                        JSONArray choices = new JSONObject(data).optJSONArray("choices");
+                        if (choices == null || choices.length() == 0) continue;
+                        JSONObject delta = choices.getJSONObject(0).optJSONObject("delta");
+                        if (delta == null || delta.isNull("content")) continue;
+                        answer.append(delta.getString("content"));
+                        if (System.currentTimeMillis() - last > 250) {
                             last = System.currentTimeMillis();
                             String now = answer.toString();
-                            ui.post(() -> { fill(out, now); bottom(); });
+                            ui.post(() -> { fill(out, now, false); bottom(); });
                         }
                     }
                 }
             } catch (Exception e) {
                 if (!stopped) error = e.getMessage();
             }
-            String end = answer + (error == null ? "" : "\n❌ " + error);
+            String problem = error;
             ui.post(() -> {
                 busy = false;
-                send.setText("Send");
+                send.setText("↑");
                 try {
                     if (answer.length() > 0) msgs.put(new JSONObject().put("role", "assistant").put("content", answer.toString()));
                     else {
-                        // Nothing came back: return the question to the input
                         msgs.remove(msgs.length() - 1);
                         input.setText(q);
+                        attached.putAll(sent);
                     }
                 } catch (JSONException e) { toast(e.getMessage()); }
-                save();
-                fill(out, end);
-                bottom();
+                persist();
+                render();
+                if (problem != null) dialog("OpenAI error").setMessage((problem.startsWith("403")
+                        ? "Key er permission nai. OpenAI → API keys e giye key ta \"All\" permission e dao.\n\n" : "") + problem)
+                        .setPositiveButton("OK", null).show();
             });
         }).start();
+    }
+
+    // ---- GitHub ----
+
+    private interface Job { String run() throws Exception; }
+    private interface Done { void ok(String result) throws Exception; }
+
+    private void background(Job job, Done done) {
+        toast("Loading...");
+        new Thread(() -> {
+            try {
+                String result = job.run();
+                ui.post(() -> { try { done.ok(result); } catch (Exception e) { toast(e.getMessage()); } });
+            } catch (Exception e) {
+                ui.post(() -> dialog("GitHub error").setMessage(e.getMessage()).setPositiveButton("OK", null).show());
+            }
+        }).start();
+    }
+
+    private String api(String path, String method, JSONObject send) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com" + path).openConnection();
+        c.setRequestProperty("Authorization", "Bearer " + pref("token"));
+        c.setRequestProperty("Accept", path.contains("/git/blobs/") ? "application/vnd.github.raw+json" : "application/vnd.github+json");
+        c.setRequestMethod(method);
+        if (send != null) write(c, send.toString());
+        return body(c);
+    }
+
+    private void github() {
+        EditText token = field("GitHub token", pref("token"), true);
+        dialog("GitHub").setMessage(pref("repo").isEmpty() ? "Kono repo select nai" : pref("repo"))
+                .setView(form(token)).setNegativeButton("Close", null)
+                .setNeutralButton("Repo bodlao", (d, w) -> { put("token", token.getText().toString().replaceAll("\\s", "")); repos(); })
+                .setPositiveButton("File attach", (d, w) -> {
+                    put("token", token.getText().toString().replaceAll("\\s", ""));
+                    if (pref("repo").isEmpty()) repos(); else tree();
+                }).show();
+    }
+
+    private void repos() {
+        background(() -> api("/user/repos?sort=pushed&per_page=100", "GET", null), json -> {
+            JSONArray a = new JSONArray(json);
+            String[] names = new String[a.length()];
+            String[] branches = new String[a.length()];
+            for (int i = 0; i < names.length; i++) {
+                names[i] = a.getJSONObject(i).getString("full_name");
+                branches[i] = a.getJSONObject(i).getString("default_branch");
+            }
+            dialog("Repo").setItems(names, (d, i) -> { put("repo", names[i]); put("branch", branches[i]); tree(); }).show();
+        });
+    }
+
+    private void tree() {
+        String repo = pref("repo"), branch = pref("branch");
+        background(() -> api("/repos/" + repo + "/git/trees/" + Uri.encode(branch) + "?recursive=1", "GET", null), json -> {
+            JSONArray a = new JSONObject(json).getJSONArray("tree");
+            List<String> paths = new ArrayList<>(), shas = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject f = a.getJSONObject(i);
+                String path = f.getString("path");
+                if (!f.getString("type").equals("blob") || f.optInt("size") > 300000
+                        || path.matches("(?i).*\\.(png|jpe?g|gif|webp|ico|woff2?|ttf|zip|jar|apk|mp3|mp4|pdf)$")) continue;
+                paths.add(path);
+                shas.add(f.getString("sha"));
+            }
+            boolean[] picked = new boolean[paths.size()];
+            dialog("File select").setMultiChoiceItems(paths.toArray(new String[0]), picked, (d, i, on) -> picked[i] = on)
+                    .setNegativeButton("Close", null).setPositiveButton("Attach", (d, w) -> {
+                        for (int i = 0; i < picked.length; i++) {
+                            if (!picked[i]) continue;
+                            String path = paths.get(i), sha = shas.get(i);
+                            background(() -> api("/repos/" + repo + "/git/blobs/" + sha, "GET", null), content -> {
+                                attached.put(path, content);
+                                showFiles();
+                            });
+                        }
+                    }).show();
+        });
+    }
+
+    private void commit(LinkedHashMap<String, String> named) {
+        String repo = pref("repo");
+        if (repo.isEmpty() || pref("token").isEmpty()) { github(); return; }
+        StringBuilder warn = new StringBuilder(repo + "\n\n");
+        for (String path : named.keySet())
+            warn.append(path).append(msgs.toString().contains("File: " + path.replace("/", "\\/") + "\\n") ? "" : "  ⚠️ attach kora chilo na").append('\n');
+        EditText branch = field("Branch", "zcode-changes", false);
+        dialog("Commit").setMessage(warn).setView(form(branch)).setNegativeButton("Cancel", null)
+                .setPositiveButton("Commit", (d, w) -> {
+                    String name = branch.getText().toString().trim(), base = "/repos/" + repo + "/git/";
+                    if (name.isEmpty()) return;
+                    background(() -> {
+                        String head;
+                        boolean exists = true;
+                        try {
+                            head = new JSONObject(api(base + "ref/heads/" + name, "GET", null)).getJSONObject("object").getString("sha");
+                        } catch (IOException e) {
+                            if (!(e instanceof FileNotFoundException) && !String.valueOf(e.getMessage()).startsWith("404")) throw e;
+                            exists = false;
+                            head = new JSONObject(api(base + "ref/heads/" + pref("branch"), "GET", null)).getJSONObject("object").getString("sha");
+                        }
+                        JSONArray items = new JSONArray();
+                        for (Map.Entry<String, String> f : named.entrySet())
+                            items.put(new JSONObject().put("path", f.getKey()).put("mode", "100644").put("type", "blob").put("content", f.getValue()));
+                        String parent = new JSONObject(api(base + "commits/" + head, "GET", null)).getJSONObject("tree").getString("sha");
+                        String tree = new JSONObject(api(base + "trees", "POST", new JSONObject().put("base_tree", parent).put("tree", items))).getString("sha");
+                        String made = new JSONObject(api(base + "commits", "POST", new JSONObject().put("message", "Update via Z Code")
+                                .put("tree", tree).put("parents", new JSONArray().put(head)))).getString("sha");
+                        // Android's HttpURLConnection accepts PATCH
+                        if (exists) api(base + "refs/heads/" + name, "PATCH", new JSONObject().put("sha", made));
+                        else api(base + "refs", "POST", new JSONObject().put("ref", "refs/heads/" + name).put("sha", made));
+                        return name;
+                    }, done -> toast("✓ Commit hoyeche: " + done));
+                }).show();
     }
 }
