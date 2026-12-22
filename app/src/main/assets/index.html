@@ -11,6 +11,10 @@ body{font:15px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--txt);h
 header{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
 h1{font-size:16px;flex:1;white-space:nowrap;color:var(--acc)}
 header button{font-size:13px;padding:6px 9px;background:none}
+#modelBtn{margin:6px 12px 0;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.item{display:block;width:100%;text-align:left;margin-top:5px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.item.on{border-color:var(--acc)}
+.scroll{max-height:50vh;overflow:auto;margin-top:8px}
 #usage{font-size:11px;color:var(--dim);text-align:center;padding:4px}
 .meta{font-size:11px;color:var(--dim);margin-top:4px}
 .meta button{font-size:11px;padding:2px 8px;margin-left:8px}
@@ -48,6 +52,7 @@ iframe{width:100%;height:65vh;border:0;background:#fff;border-radius:8px}
   <button id="zipBtn">ZIP</button>
   <button id="setBtn">⚙</button>
 </header>
+<button id="modelBtn">Model</button>
 <div id="usage"></div>
 <main id="chat"></main>
 <footer>
@@ -62,15 +67,22 @@ iframe{width:100%;height:65vh;border:0;background:#fff;border-radius:8px}
 
 <dialog id="settings">
   <b>API settings</b>
+  <label>API key paste koro</label><input id="key" type="password" autocomplete="off" autocapitalize="off">
   <label>Provider</label><select id="preset"></select>
-  <label>Base URL</label><input id="base" autocapitalize="off">
-  <label>API key</label><input id="key" type="password" autocomplete="off">
-  <label>Model</label><input id="model" list="models" autocapitalize="off" placeholder="e.g. gpt-6.3-astra"><datalist id="models"></datalist>
-  <div class="row"><button id="load">Load models</button></div>
+  <div id="baseWrap" hidden><label>Base URL</label><input id="base" autocapitalize="off" placeholder="https://.../v1"></div>
+  <div class="row"><button id="addKey" class="primary">Add key</button></div>
   <div id="loadMsg" style="font-size:12px;color:var(--dim)"></div>
+  <div id="keyList"></div>
   <label>Max output tokens</label><input id="max" type="number">
   <label>System prompt</label><textarea id="sys" rows="4"></textarea>
-  <div class="row"><button id="close">Cancel</button><button id="save" class="primary">Save</button></div>
+  <div class="row"><button id="close">Close</button><button id="save" class="primary">Save</button></div>
+</dialog>
+
+<dialog id="picker">
+  <b>Model</b>
+  <input id="modelFilter" placeholder="Search model..." autocapitalize="off">
+  <div id="modelList" class="scroll"></div>
+  <div class="row"><button id="typeModel">Name likho</button><button id="keysBtn">API keys</button><button id="pickClose">Close</button></div>
 </dialog>
 
 <dialog id="gh">
@@ -105,6 +117,9 @@ const PRESETS = {
   Gemini:'https://generativelanguage.googleapis.com/v1beta/openai',
   Groq:'https://api.groq.com/openai/v1',
   DeepSeek:'https://api.deepseek.com/v1',
+  xAI:'https://api.x.ai/v1',
+  Mistral:'https://api.mistral.ai/v1',
+  Together:'https://api.together.xyz/v1',
   Custom:''
 };
 const SYS = 'You are an expert coding and UI animation assistant. Read any attached source fully before changing it. Always give complete files, not fragments. Keep the same file path as the attached source. For animation, prefer transform and opacity and respect prefers-reduced-motion. Start every code block with the language and filename, like ```js src/app.js';
@@ -358,6 +373,12 @@ async function ask(box, system, state) {
     delete body.stream_options;
     res = await call();
   }
+  // Some models allow fewer output tokens than the setting
+  if (res.status === 400 && /max_(completion_)?tokens/.test(await res.clone().text())) {
+    if (isAnthropic(cfg)) body.max_tokens = 4096;
+    else { delete body.max_tokens; delete body.max_completion_tokens; }
+    res = await call();
+  }
   if (!res.ok) throw new Error(res.status + ': ' + (await res.text()).slice(0, 500));
 
   const reader = res.body.getReader(), dec = new TextDecoder();
@@ -434,7 +455,7 @@ async function send() {
   if (ctrl) return ctrl.abort();
   const text = $('input').value.trim();
   if (!text && !attached.length) return;
-  if (!cfg.key || !cfg.model) return openSettings();
+  if (!cfg.key || !cfg.model) return openPicker();
 
   const content = attached.map(f => `File: ${f.name}\n\`\`\`\`\n${f.text}\n\`\`\`\``).concat(text).join('\n\n');
   const show = text + (attached.length ? '\n📎 ' + attached.map(f => f.name).join(', ') : '');
@@ -495,39 +516,150 @@ async function send() {
 }
 function done() { ctrl = null; $('send').textContent = 'Send'; }
 
+// cfg.keys holds every saved provider; cfg.preset/base/key/model is the one in use
+if (!cfg.keys) {
+  cfg.keys = {};
+  const old = {...cfg.saved, [cfg.preset]:{base:cfg.base, key:cfg.key, model:cfg.model}};
+  for (const [n, o] of Object.entries(old)) if (o.key) cfg.keys[n] = {base:o.base || PRESETS[n], key:o.key, models:o.model ? [o.model] : []};
+  delete cfg.saved;
+}
+const saveCfg = () => store('zc_cfg', cfg);
+const NOT_CHAT = /embed|whisper|tts|dall-e|moderation|image|audio|transcribe|realtime|rerank|guard|sora|veo|imagen/i;
+
+// A key prefix tells where it may belong. A key is only ever sent to these.
+function detect(key) {
+  if (key.startsWith('sk-or-')) return ['OpenRouter'];
+  if (key.startsWith('sk-ant-')) return ['Anthropic'];
+  if (/^(AIza|AQ\.)/.test(key)) return ['Gemini'];
+  if (key.startsWith('gsk_')) return ['Groq'];
+  if (key.startsWith('xai-')) return ['xAI'];
+  if (/^sk-(proj|svcacct|admin)-/.test(key)) return ['OpenAI'];
+  if (key.startsWith('sk-')) return ['OpenAI', 'DeepSeek'];
+  return [];
+}
+
+async function fetchModels(name, base, key) {
+  const c = {preset:name, base, key};
+  const res = await fetch(base + '/models' + (isAnthropic(c) ? '?limit=1000' : ''), {headers:headers(c)});
+  if (!res.ok) throw new Error(res.status);
+  const json = await res.json();
+  const ids = (Array.isArray(json) ? json : json.data).map(m => m.id.replace(/^models\//, '')).filter(id => !NOT_CHAT.test(id)).sort();
+  if (!ids.length) throw new Error('kono model nai');
+  return ids;
+}
+
+function use(name, model) {
+  const p = cfg.keys[name];
+  Object.assign(cfg, {preset:name, base:p.base, key:p.key, model});
+  saveCfg();
+  showModel();
+}
+const showModel = () => $('modelBtn').textContent = cfg.key && cfg.model ? cfg.preset + ' · ' + cfg.model + ' ▾' : 'Model select koro ▾';
+
+function showKeys() {
+  $('keyList').textContent = '';
+  for (const [name, p] of Object.entries(cfg.keys)) {
+    const b = el('button', 'item', `${name} · ${p.models.length} model · …${p.key.slice(-4)}  ✕`);
+    b.onclick = () => {
+      if (!confirm(name + ' er key muche dibo?')) return;
+      delete cfg.keys[name];
+      if (cfg.preset === name) Object.assign(cfg, {key:'', model:''});
+      saveCfg(); showModel(); showKeys();
+    };
+    $('keyList').append(b);
+  }
+}
+
+async function addKey() {
+  const key = $('key').value.trim(), chosen = $('preset').value;
+  if (!key) return;
+  const names = chosen === 'Auto' ? detect(key) : [chosen];
+  if (!names.length) return $('loadMsg').textContent = 'Key chena gelo na. Provider select koro.';
+  $('addKey').disabled = true;
+  $('loadMsg').textContent = 'Model load hocche...';
+  let error = '';
+  for (const name of names) {
+    const base = name === 'Custom' ? $('base').value.trim().replace(/\/+$/, '') : PRESETS[name];
+    if (!base) { error = 'Base URL dao'; break; }
+    let models = [];
+    try { models = await fetchModels(name, base, key); }
+    catch (e) {
+      error = name + ': ' + e.message;
+      // A custom server may have no model list; keep the key and let the user type a name
+      if (name !== 'Custom') continue;
+    }
+    cfg.keys[name] = {base, key, models};
+    if (cfg.preset === name && cfg.model) use(name, cfg.model);
+    else if (!cfg.key || !cfg.model) Object.assign(cfg, {preset:name, base, key, model:''});
+    saveCfg(); showModel(); showKeys();
+    $('key').value = '';
+    $('loadMsg').textContent = `✓ ${name}: ${models.length} ta model. Upore Model button theke select koro.`;
+    error = '';
+    break;
+  }
+  if (error) $('loadMsg').textContent = '❌ ' + error;
+  $('addKey').disabled = false;
+}
+
+function listModels() {
+  const q = $('modelFilter').value.trim().toLowerCase(), list = $('modelList');
+  list.textContent = '';
+  for (const [name, p] of Object.entries(cfg.keys)) {
+    const found = p.models.filter(m => (name + ' ' + m).toLowerCase().includes(q));
+    if (!found.length) continue;
+    list.append(el('label', '', name));
+    for (const m of found) {
+      const b = el('button', 'item' + (name === cfg.preset && m === cfg.model ? ' on' : ''), m);
+      b.onclick = () => { use(name, m); $('picker').close(); if (!ctrl) render(); };
+      list.append(b);
+    }
+  }
+}
+function openPicker() {
+  if (!Object.keys(cfg.keys).length) return openSettings();
+  $('modelFilter').value = '';
+  listModels();
+  $('picker').showModal();
+}
+
+// Update every saved model list each time the app opens; keep the old list if it fails
+async function refreshModels() {
+  await Promise.all(Object.entries(cfg.keys).map(async ([name, p]) => {
+    try { p.models = await fetchModels(name, p.base, p.key); } catch { }
+  }));
+  saveCfg();
+}
+
 function openSettings() {
-  for (const k of ['preset','base','key','model','max','sys']) $(k).value = cfg[k];
+  for (const k of ['max','sys']) $(k).value = cfg[k];
+  $('key').value = ''; $('preset').value = 'Auto'; $('baseWrap').hidden = true;
   $('loadMsg').textContent = '';
+  showKeys();
   $('settings').showModal();
 }
-const formCfg = () => ({preset:$('preset').value, base:$('base').value.trim().replace(/\/+$/,''), key:$('key').value.trim(), model:$('model').value.trim(), max:+$('max').value, sys:$('sys').value});
 
-for (const n in PRESETS) $('preset').append(new Option(n, n));
-$('preset').onchange = () => {
-  const n = $('preset').value, old = cfg.saved?.[n] || {};
-  $('base').value = old.base || PRESETS[n]; $('key').value = old.key || ''; $('model').value = old.model || ''; $('models').textContent = '';
-};
-$('load').onclick = async () => {
-  const c = formCfg();
-  $('loadMsg').textContent = 'Loading...';
-  try {
-    const res = await fetch(c.base + '/models' + (isAnthropic(c) ? '?limit=100' : ''), {headers:headers(c)});
-    if (!res.ok) throw new Error(res.status);
-    const {data} = await res.json();
-    $('models').textContent = '';
-    data.forEach(m => $('models').append(new Option(m.id)));
-    $('loadMsg').textContent = data.length + ' ta model. Model box khali kore tap koro.';
-  } catch (e) { $('loadMsg').textContent = '❌ ' + e.message + ' (model name hate likhte paro)'; }
+for (const n of ['Auto', ...Object.keys(PRESETS)]) $('preset').append(new Option(n, n));
+$('preset').onchange = () => $('baseWrap').hidden = $('preset').value !== 'Custom';
+$('addKey').onclick = addKey;
+$('modelBtn').onclick = openPicker;
+$('modelFilter').oninput = listModels;
+$('pickClose').onclick = () => $('picker').close();
+$('keysBtn').onclick = () => { $('picker').close(); openSettings(); };
+$('typeModel').onclick = () => {
+  const name = cfg.keys[cfg.preset] ? cfg.preset : Object.keys(cfg.keys)[0];
+  const model = prompt(name + ' er model name:')?.trim();
+  if (!model) return;
+  if (!cfg.keys[name].models.includes(model)) cfg.keys[name].models.push(model);
+  use(name, model); $('picker').close();
 };
 $('setBtn').onclick = openSettings;
 $('memBtn').onclick = () => { $('memText').value = memory.join('\n'); $('mem').showModal(); };
 $('memClose').onclick = () => $('mem').close();
 $('memSave').onclick = () => { memory = $('memText').value.split('\n').map(x => x.trim()).filter(Boolean); store('zc_memory', memory); $('mem').close(); };
 $('close').onclick = () => $('settings').close();
-$('save').onclick = () => {
-  const c = formCfg();
-  const saved = {...cfg.saved, [cfg.preset]:{base:cfg.base, key:cfg.key, model:cfg.model}, [c.preset]:{base:c.base, key:c.key, model:c.model}};
-  cfg = {...c, saved}; store('zc_cfg', cfg); $('settings').close(); if (!ctrl) render(); };
+$('save').onclick = async () => {
+  if ($('key').value.trim()) { await addKey(); if ($('key').value.trim()) return; }
+  cfg.max = +$('max').value; cfg.sys = $('sys').value; saveCfg(); $('settings').close(); if (!ctrl) render(); };
 $('newBtn').onclick = () => { if (ctrl || (msgs.length && !confirm('Ei chat muche notun shuru korbo?'))) return; msgs = []; store('zc_msgs', msgs); render(); };
 $('attach').onclick = () => $('file').click();
 $('file').onchange = async e => {
@@ -560,7 +692,10 @@ if (partial) {
 $('input').value = load('zc_draft', '');
 attached = load('zc_files', []);
 showAttached();
+showModel();
 render();
+saveCfg();
+refreshModels();
 </script>
 </body>
 </html>
