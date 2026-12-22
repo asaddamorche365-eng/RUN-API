@@ -101,7 +101,10 @@ public class ChatActivity extends Activity {
         render();
     }
 
-    private String pref(String k) { return prefs.getString(k, ""); }
+    private String pref(String k) {
+        // The X reply app is the repo connected out of the box
+        return prefs.getString(k, k.equals("repo") ? "asaddamorche365-eng/x-reply-apk" : k.equals("branch") ? "main" : "");
+    }
     private void put(String k, String v) { prefs.edit().putString(k, v).apply(); }
     private void persist() { put("msgs", msgs.toString()); }
     private String model() { return prefs.getString("astra", MODELS[0]); }
@@ -171,7 +174,7 @@ public class ChatActivity extends Activity {
     }
 
     private void showFiles() {
-        files.setText(attached.isEmpty() ? "" : "📎 " + String.join(", ", attached.keySet()) + "   ✕");
+        files.setText(attached.isEmpty() ? "" : "📎 " + (attached.size() > 3 ? attached.size() + " file" : String.join(", ", attached.keySet())) + "   ✕");
         files.setVisibility(attached.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
@@ -414,7 +417,7 @@ public class ChatActivity extends Activity {
         dialog("GitHub").setMessage(pref("repo").isEmpty() ? "Kono repo select nai" : pref("repo"))
                 .setView(form(token)).setNegativeButton("Close", null)
                 .setNeutralButton("Repo bodlao", (d, w) -> { put("token", token.getText().toString().replaceAll("\\s", "")); repos(); })
-                .setPositiveButton("File attach", (d, w) -> {
+                .setPositiveButton("Connect", (d, w) -> {
                     put("token", token.getText().toString().replaceAll("\\s", ""));
                     if (pref("repo").isEmpty()) repos(); else tree();
                 }).show();
@@ -433,11 +436,14 @@ public class ChatActivity extends Activity {
         });
     }
 
-    private void tree() {
+    private void tree() { tree(true); }
+
+    private void tree(boolean auto) {
         String repo = pref("repo"), branch = pref("branch");
         background(() -> api("/repos/" + repo + "/git/trees/" + Uri.encode(branch) + "?recursive=1", "GET", null), json -> {
             JSONArray a = new JSONObject(json).getJSONArray("tree");
             List<String> paths = new ArrayList<>(), shas = new ArrayList<>();
+            List<Integer> sizes = new ArrayList<>();
             for (int i = 0; i < a.length(); i++) {
                 JSONObject f = a.getJSONObject(i);
                 String path = f.getString("path");
@@ -445,18 +451,26 @@ public class ChatActivity extends Activity {
                         || path.matches("(?i).*\\.(png|jpe?g|gif|webp|ico|woff2?|ttf|zip|jar|apk|mp3|mp4|pdf)$")) continue;
                 paths.add(path);
                 shas.add(f.getString("sha"));
+                sizes.add(f.optInt("size"));
             }
             boolean[] picked = new boolean[paths.size()];
-            dialog("File select").setMultiChoiceItems(paths.toArray(new String[0]), picked, (d, i, on) -> picked[i] = on)
-                    .setNegativeButton("Close", null).setPositiveButton("Attach", (d, w) -> {
-                        for (int i = 0; i < picked.length; i++) {
-                            if (!picked[i]) continue;
-                            String path = paths.get(i), sha = shas.get(i);
-                            background(() -> api("/repos/" + repo + "/git/blobs/" + sha, "GET", null), content -> {
-                                attached.put(path, content);
-                                showFiles();
-                            });
-                        }
+            int count = 0, size = 0;
+            for (int i = 0; i < picked.length; i++) {
+                String path = paths.get(i);
+                picked[i] = auto && path.matches("(.*/ui/.*\\.(kt|java))|(.*/res/(layout|values)[^/]*/.*\\.xml)");
+                if (picked[i]) { count++; size += sizes.get(i); }
+            }
+            String title = count == 0 ? "File select" : count + " UI file selected (~" + size / 4000 + "k token)";
+            dialog(title).setMultiChoiceItems(paths.toArray(new String[0]), picked, (d, i, on) -> picked[i] = on)
+                    .setNegativeButton("Close", null)
+                    .setNeutralButton("Sob uncheck", (d, w) -> tree(false))
+                    .setPositiveButton("Attach", (d, w) -> {
+                        LinkedHashMap<String, String> got = new LinkedHashMap<>();
+                        background(() -> {
+                            for (int i = 0; i < picked.length; i++)
+                                if (picked[i]) got.put(paths.get(i), api("/repos/" + repo + "/git/blobs/" + shas.get(i), "GET", null));
+                            return "";
+                        }, done -> { attached.putAll(got); showFiles(); });
                     }).show();
         });
     }
