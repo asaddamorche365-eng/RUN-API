@@ -27,7 +27,7 @@ public class ChatActivity extends Activity {
     private LinearLayout list;
     private ScrollView scroll;
     private EditText input;
-    private TextView send, modelChip, files;
+    private TextView send, modelChip, files, usage;
     private volatile HttpURLConnection live;
     private volatile boolean stopped;
     private boolean busy;
@@ -57,13 +57,21 @@ public class ChatActivity extends Activity {
         modelChip.setPadding(0, dp(2), dp(12), dp(4));
         brand.addView(modelChip);
         top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        top.addView(chip("＋", v -> { if (!busy) { msgs = new JSONArray(); attached.clear(); persist(); render(); } }));
+        top.addView(chip("☰", v -> history()));
+        top.addView(chip("＋", v -> { if (!busy) { msgs = new JSONArray(); put("chat", ""); attached.clear(); persist(); render(); } }));
         top.addView(chip("GitHub", v -> github()));
         top.addView(chip("⚙", v -> settings()));
         root.addView(top);
         View line = new View(this);
         line.setBackgroundColor(LINE);
         root.addView(line, new LinearLayout.LayoutParams(-1, 1));
+
+        usage = text("", 11, DIM);
+        usage.setGravity(Gravity.CENTER);
+        usage.setPadding(0, dp(4), 0, 0);
+        usage.setOnClickListener(v -> dialog("Token hisab 0 korbo?").setNegativeButton("Na", null)
+                .setPositiveButton("Ha", (d, w) -> { prefs.edit().remove("in").remove("out").apply(); showUsage(); }).show());
+        root.addView(usage);
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -98,6 +106,7 @@ public class ChatActivity extends Activity {
         p.setMargins(dp(12), dp(6), dp(12), dp(10));
         root.addView(bar, p);
         setContentView(root);
+        persist();
         render();
     }
 
@@ -106,7 +115,76 @@ public class ChatActivity extends Activity {
         return prefs.getString(k, k.equals("repo") ? "asaddamorche365-eng/x-reply-apk" : k.equals("branch") ? "main" : "");
     }
     private void put(String k, String v) { prefs.edit().putString(k, v).apply(); }
-    private void persist() { put("msgs", msgs.toString()); }
+    // The open chat lives in prefs; every chat also has its own file for history
+    private void persist() {
+        put("msgs", msgs.toString());
+        String id = pref("chat");
+        if (msgs.length() == 0) {
+            if (!id.isEmpty()) chatFile(id).delete();
+            return;
+        }
+        if (id.isEmpty()) {
+            id = String.valueOf(System.currentTimeMillis());
+            put("chat", id);
+        }
+        try (OutputStream o = new FileOutputStream(chatFile(id))) {
+            o.write(msgs.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) { toast("Chat save hoyni: " + e.getMessage()); }
+    }
+
+    private File chatFile(String id) { return new File(getDir("chats", MODE_PRIVATE), id + ".json"); }
+
+    private static JSONArray load(File f) {
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return new JSONArray(out.toString("UTF-8"));
+        } catch (Exception e) { return new JSONArray(); }
+    }
+
+    private static String count(long n) { return String.format(Locale.US, "%,d", n); }
+
+    private void showUsage() {
+        long chat = 0;
+        for (int i = 0; i < msgs.length(); i++) chat += msgs.optJSONObject(i).optLong("in") + msgs.optJSONObject(i).optLong("out");
+        long in = prefs.getLong("in", 0), out = prefs.getLong("out", 0);
+        usage.setText(in + out == 0 ? "" : "Ei chat: " + count(chat) + " token · Mot: " + count(in + out) + " (in " + count(in) + " / out " + count(out) + ")");
+    }
+
+    private void history() {
+        if (busy) return;
+        File[] all = getDir("chats", MODE_PRIVATE).listFiles();
+        if (all == null || all.length == 0) { toast("Kono purono chat nai"); return; }
+        Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        String[] titles = new String[all.length];
+        for (int i = 0; i < all.length; i++) {
+            JSONObject first = load(all[i]).optJSONObject(0);
+            String t = first == null ? "Chat" : first.optString("show", first.optString("content")).replace('\n', ' ').trim();
+            titles[i] = (t.length() > 45 ? t.substring(0, 45) + "…" : t) + "\n" + android.text.format.DateUtils.getRelativeTimeSpanString(all[i].lastModified());
+        }
+        ListView view = new ListView(this);
+        view.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, titles));
+        AlertDialog d = dialog("Purono chat (muchte chepe dhoro)").setView(view).setNegativeButton("Close", null).create();
+        view.setOnItemClickListener((p, v, i, x) -> {
+            put("chat", all[i].getName().replace(".json", ""));
+            msgs = load(all[i]);
+            put("msgs", msgs.toString());
+            attached.clear();
+            render();
+            d.dismiss();
+        });
+        view.setOnItemLongClickListener((p, v, i, x) -> {
+            dialog("Ei chat muche dibo?").setNegativeButton("Na", null).setPositiveButton("Ha", (q, w) -> {
+                if (all[i].getName().equals(pref("chat") + ".json")) { msgs = new JSONArray(); put("msgs", "[]"); put("chat", ""); render(); }
+                all[i].delete();
+                d.dismiss();
+                history();
+            }).show();
+            return true;
+        });
+        d.show();
+    }
     private String model() { return prefs.getString("astra", MODELS[0]); }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
@@ -197,8 +275,11 @@ public class ChatActivity extends Activity {
         for (int i = 0; i < msgs.length(); i++) {
             JSONObject m = msgs.optJSONObject(i);
             boolean user = m.optString("role").equals("user");
-            fill(bubble(user), m.optString(user ? "show" : "content", m.optString("content")), !user);
+            LinearLayout b = bubble(user);
+            fill(b, m.optString(user ? "show" : "content", m.optString("content")), !user);
+            if (m.has("in")) b.addView(text(count(m.optLong("in")) + " in · " + count(m.optLong("out")) + " out", 11, DIM));
         }
+        showUsage();
         bottom();
     }
 
@@ -322,7 +403,7 @@ public class ChatActivity extends Activity {
                 JSONObject m = msgs.getJSONObject(i);
                 history.put(new JSONObject().put("role", m.getString("role")).put("content", m.getString("content")));
             }
-            body = new JSONObject().put("model", model()).put("stream", true).put("messages", history).toString();
+            body = new JSONObject().put("model", model()).put("stream", true).put("stream_options", new JSONObject().put("include_usage", true)).put("messages", history).toString();
         } catch (JSONException e) { toast(e.getMessage()); return; }
         LinkedHashMap<String, String> sent = new LinkedHashMap<>(attached);
         attached.clear();
@@ -336,6 +417,7 @@ public class ChatActivity extends Activity {
         out.addView(text("Vabchi...", 15, DIM));
         new Thread(() -> {
             StringBuilder answer = new StringBuilder();
+            long[] used = new long[2];
             String error = null;
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL("https://api.openai.com/v1/chat/completions").openConnection();
@@ -350,7 +432,10 @@ public class ChatActivity extends Activity {
                         if (!line.startsWith("data:")) continue;
                         String data = line.substring(5).trim();
                         if (data.equals("[DONE]")) break;
-                        JSONArray choices = new JSONObject(data).optJSONArray("choices");
+                        JSONObject chunk = new JSONObject(data);
+                        JSONObject u = chunk.optJSONObject("usage");
+                        if (u != null) { used[0] = u.optLong("prompt_tokens"); used[1] = u.optLong("completion_tokens"); }
+                        JSONArray choices = chunk.optJSONArray("choices");
                         if (choices == null || choices.length() == 0) continue;
                         JSONObject delta = choices.getJSONObject(0).optJSONObject("delta");
                         if (delta == null || delta.isNull("content")) continue;
@@ -370,8 +455,12 @@ public class ChatActivity extends Activity {
                 busy = false;
                 send.setText("↑");
                 try {
-                    if (answer.length() > 0) msgs.put(new JSONObject().put("role", "assistant").put("content", answer.toString()));
-                    else {
+                    prefs.edit().putLong("in", prefs.getLong("in", 0) + used[0]).putLong("out", prefs.getLong("out", 0) + used[1]).apply();
+                    if (answer.length() > 0) {
+                        JSONObject reply = new JSONObject().put("role", "assistant").put("content", answer.toString());
+                        if (used[0] + used[1] > 0) reply.put("in", used[0]).put("out", used[1]);
+                        msgs.put(reply);
+                    } else {
                         msgs.remove(msgs.length() - 1);
                         input.setText(q);
                         attached.putAll(sent);
