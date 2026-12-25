@@ -276,7 +276,7 @@ public class ChatActivity extends Activity {
     // Rough size of the next request: about 4 characters per token
     private long estimate() {
         long chars = SYS.length() + pref("rules").length();
-        for (int i = 0; i < msgs.length(); i++) chars += msgs.optJSONObject(i).optString("content").length();
+        for (int i = 0; i < msgs.length(); i++) chars += sendText(i).length();
         for (String f : attached.values()) chars += f.length();
         return chars / 4;
     }
@@ -425,6 +425,19 @@ public class ChatActivity extends Activity {
     }
 
     // Sends the chat. q is null when the app is only handing over files the AI asked for.
+    // Files the AI read before the previous question are not sent again
+    private String sendText(int i) {
+        JSONObject m = msgs.optJSONObject(i);
+        if (!m.optString("show").startsWith("📖")) return m.optString("content");
+        int asked = 0;
+        for (int j = i + 1; j < msgs.length(); j++) {
+            JSONObject later = msgs.optJSONObject(j);
+            String show = later.optString("show");
+            if (later.optString("role").equals("user") && !show.startsWith("📖") && !show.startsWith("🔀")) asked++;
+        }
+        return asked < 2 ? m.optString("content") : "(Earlier file contents removed to save tokens. Read them again if needed.) " + m.optString("show");
+    }
+
     private void ask(String q, LinkedHashMap<String, String> sent) {
         String key = pref("key"), repo = pref("link"), branch = pref("branch"), rules = pref("rules"), model = model();
         persist();
@@ -439,7 +452,7 @@ public class ChatActivity extends Activity {
         try {
             for (int i = 0; i < msgs.length(); i++) {
                 JSONObject m = msgs.getJSONObject(i);
-                chat.put(new JSONObject().put("role", m.getString("role")).put("content", m.getString("content")));
+                chat.put(new JSONObject().put("role", m.getString("role")).put("content", sendText(i)));
             }
         } catch (JSONException e) { toast(e.getMessage()); return; }
         busy = true;
@@ -451,7 +464,7 @@ public class ChatActivity extends Activity {
         new Thread(() -> {
             StringBuilder answer = new StringBuilder();
             long[] used = new long[2];
-            String error = null, files = null, names = null;
+            String error = null, files = null, names = null, switchTo = null;
             try {
                 String system = SYS + "\n" + rules;
                 if (!repo.isEmpty()) {
@@ -462,7 +475,8 @@ public class ChatActivity extends Activity {
                     system += "\nYou are connected to the GitHub repository " + repo + " (branch " + branch + ") through this app, so never say you cannot access it. "
                             + "To read files, reply with a short note and a code block that starts with ```read and holds one file path per line (at most 8); the app sends their contents back. "
                             + "Branches: " + branchList.replace("\n", ", ") + ". To read another branch write ```read BRANCHNAME, and use a single line with . to get that branch's file list. "
-                            + "The user switches the working branch with GitHub, then Branch. Read a file before changing it. To change or create files, return each one complete with its path in the code fence; the user commits them with a button.\nFiles:\n" + fileList;
+                            + "To switch the working branch yourself, reply with a code block that starts with ```branch and holds the branch name; the app switches and asks you to continue. Never ask the user to switch. "
+                            + "The commit button commits to the working branch with [build] in the message. Read a file before changing it. To change or create files, return each one complete with its path in the code fence; the user commits them with a button.\nFiles:\n" + fileList;
                 }
                 JSONArray history = new JSONArray().put(new JSONObject().put("role", "system").put("content", system));
                 for (int i = 0; i < chat.length(); i++) history.put(chat.get(i));
@@ -495,12 +509,16 @@ public class ChatActivity extends Activity {
                         }
                     }
                 }
+                Matcher sw = Pattern.compile("(?ms)^```branch[^\\n]*\\n\\s*([^\\s`]+)").matcher(answer);
+                if (!repo.isEmpty() && sw.find() && !sw.group(1).equals(branch) && Arrays.asList(branchList.split("\n")).contains(sw.group(1)))
+                    switchTo = sw.group(1);
+                String current = switchTo == null ? branch : switchTo;
                 // Fetch whatever the reply asked to read
                 Matcher m = Pattern.compile("(?ms)^```read[ \\t]*([^\\s`]*)[^\\n]*\\n(.*?)^```").matcher(answer);
                 StringBuilder got = new StringBuilder(), list = new StringBuilder();
                 int n = 0;
                 while (!repo.isEmpty() && !stopped && m.find()) {
-                    String from = m.group(1).isEmpty() ? branch : m.group(1);
+                    String from = m.group(1).isEmpty() ? current : m.group(1);
                     for (String path : m.group(2).split("\n")) {
                         path = path.trim();
                         if (path.isEmpty() || n >= 8 || got.length() > 300000) continue;
@@ -518,7 +536,7 @@ public class ChatActivity extends Activity {
             } catch (Exception e) {
                 if (!stopped) error = e.getMessage();
             }
-            String problem = error, more = files, moreNames = names;
+            String problem = error, more = files, moreNames = names, newBranch = switchTo;
             if (used[0] + used[1] > 0) Budget.add(this, used[0] + used[1]);
             else if (answer.length() > 0 || stopped) Budget.add(this, guess + answer.length() / 3);
             ui.post(() -> {
@@ -531,8 +549,11 @@ public class ChatActivity extends Activity {
                         JSONObject reply = new JSONObject().put("role", "assistant").put("content", answer.toString());
                         if (used[0] + used[1] > 0) reply.put("in", used[0]).put("out", used[1]);
                         msgs.put(reply);
-                        if (more != null && !stopped && ++rounds <= 6) {
-                            msgs.put(new JSONObject().put("role", "user").put("content", more).put("show", "📖 Repo theke porlam: " + moreNames));
+                        if (newBranch != null) put("branch", newBranch);
+                        if ((more != null || newBranch != null) && !stopped && ++rounds <= 6) {
+                            if (newBranch != null) msgs.put(new JSONObject().put("role", "user")
+                                    .put("content", "The working branch is now " + newBranch + ". Continue the task.").put("show", "🔀 Branch: " + newBranch));
+                            if (more != null) msgs.put(new JSONObject().put("role", "user").put("content", more).put("show", "📖 Repo theke porlam: " + moreNames));
                             again = true;
                         }
                     } else if (q != null) {
@@ -712,11 +733,14 @@ public class ChatActivity extends Activity {
         StringBuilder warn = new StringBuilder(repo + "\n\n");
         for (String path : named.keySet())
             warn.append(path).append(msgs.toString().contains("File: " + path.replace("/", "\\/") + "\\n") ? "" : "  ⚠️ attach kora chilo na").append('\n');
-        EditText branch = field("Branch", pref("branch").startsWith("zchat-") ? pref("branch")
+        // main and master get a side branch by default; other branches are committed to directly
+        EditText branch = field("Branch", !pref("branch").matches("main|master") ? pref("branch")
                 : "zchat-" + new java.text.SimpleDateFormat("MMdd-HHmm", Locale.US).format(new Date()), false);
-        dialog("Commit").setMessage(warn).setView(form(branch)).setNegativeButton("Cancel", null)
+        EditText message = field("Commit message", "Update via Z Code [build]", false);
+        dialog("Commit").setMessage(warn).setView(form(branch, message)).setNegativeButton("Cancel", null)
                 .setPositiveButton("Commit", (d, w) -> {
                     String name = branch.getText().toString().trim(), base = "/repos/" + repo + "/git/";
+                    String note = message.getText().toString().trim().isEmpty() ? "Update via Z Code" : message.getText().toString().trim();
                     if (name.isEmpty()) return;
                     background(() -> {
                         String head;
@@ -733,7 +757,7 @@ public class ChatActivity extends Activity {
                             items.put(new JSONObject().put("path", f.getKey()).put("mode", "100644").put("type", "blob").put("content", f.getValue()));
                         String parent = new JSONObject(api(base + "commits/" + head, "GET", null)).getJSONObject("tree").getString("sha");
                         String tree = new JSONObject(api(base + "trees", "POST", new JSONObject().put("base_tree", parent).put("tree", items))).getString("sha");
-                        String made = new JSONObject(api(base + "commits", "POST", new JSONObject().put("message", "Update via Z Code")
+                        String made = new JSONObject(api(base + "commits", "POST", new JSONObject().put("message", note)
                                 .put("tree", tree).put("parents", new JSONArray().put(head)))).getString("sha");
                         // Android's HttpURLConnection accepts PATCH
                         if (exists) api(base + "refs/heads/" + name, "PATCH", new JSONObject().put("sha", made));
