@@ -55,6 +55,7 @@ final class Runner {
             + "Draw the M, E and O of the Toon style yourself with Canvas paths; use no font file. "
             + "Add a choice between Dot and Toon in the Look card of Settings, stored in SharedPreferences, applied immediately.";
     private static final String HOME13 = "Bring the old video Home back with new text.\n1) MemooApp.kt: the Home tab must show HomeScreen again instead of DashboardScreen (leave DashboardScreen.kt in the project).\n2) HomeScreen keeps its current look and both videos (hero_clip and tg_clip) with their sound buttons. In the hero card replace the two lines 'What’s on your' / 'mind?' with 'Teach your reply style' (normal colour) and 'Make your AI like yourself' (accent colour), sized so both wrap cleanly on a narrow phone.\n3) The 'Open chat' button and the '+' button in the hero card must open the bottom bar 'Chat' tab. Add a parameter such as onOpenChatTab for this. Sending a typed message keeps using onOpenChat as now.\n4) The Telegram card stays as it is; tapping its texts or button must open the Telegram link collect screen (onTelegram).\n5) Remove the TODAY and PENDING tiles from Home.\nChange nothing else. The image 'home13' shows the Home screen being changed.";
+    private static final String PERCH = "Animate the MEMOO header logo as one scene with the bird.\n1) The MEMOO wordmark must be drawn in the same ASCII-glyph art style as the bird, and be alive: glyphs shimmer and the letters move gently. Keep it clearly readable.\n2) The bird stays at one spot instead of crossing the screen: it flies around in small loops and turns above the wordmark, then lands and sits on top of the letters. While sitting it looks around, turns to face the other way, ruffles its feathers, and after a while takes off, circles and lands again. Flap, landing and take-off must look like a real bird.\n3) The wordmark reacts to the bird: the letter it lands on dips and springs back with a small ripple through the other letters, and glyphs near the wings stir while it flies.\nKeep the public signatures of MemooLogo and MemooIntro, both wordmark choices in Settings working, reduced motion (a still bird sitting on the word) and cheap drawing. \nIn HomeScreen.kt change only the header height if the bird needs room, so nothing is clipped and the mute button stays.";
     // Title, task, screenshots, files under ui/ (+ marks a new file)
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
@@ -75,7 +76,8 @@ final class Runner {
                     + "~app/src/main/java/com/memoo/app/bridge/ChatRunner.kt ~app/src/main/java/com/memoo/app/data/AccountEntity.kt "
                     + "~app/src/main/java/com/memoo/app/data/AccountDao.kt ~app/src/main/java/com/memoo/app/data/ChatSessionDao.kt "
                     + "~app/src/main/java/com/memoo/app/data/ChatSessionEntity.kt", "edit"},
-            {"Old Home + new text", HOME13, "home13", "MemooApp.kt screens/HomeScreen.kt", "edit"}};
+            {"Old Home + new text", HOME13, "home13", "MemooApp.kt screens/HomeScreen.kt", "edit"},
+            {"Perching bird + animated MEMOO", PERCH, "header bird", "=components/MemooLogo.kt =components/BirdArt.kt =components/BirdFlight.kt screens/HomeScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
