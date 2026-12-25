@@ -26,6 +26,27 @@ final class Runner {
             + "A change to an existing file is returned in a block starting with ```edit followed by the exact full path, holding one or more parts written exactly as:\n"
             + "<<<<<<< OLD\nlines copied exactly from the file, enough to occur only once\n=======\nreplacement lines\n>>>>>>> NEW\n"
             + "Keep every feature working and add no libraries.\n\nThis step: ";
+    private static final String BIRD = "Three changes.\n"
+            + "1) Home header bird: make it far more detailed and move like a real bird. Keep the ASCII-glyph art look and the public signatures of MemooLogo. "
+            + "Build it from separate articulated parts: head with eye and beak, body, tail fan, and two wings (near and far) with shoulder, elbow and wrist joints and separate flight feathers. "
+            + "Real flap cycle: strong downstroke with the wing fully spread, upstroke with the wing folded at the wrist and feather tips trailing behind, body bobbing against the wings, "
+            + "head kept steady, tail adjusting, a short glide now and then, banking while it flies across in the intro. Precompute what you can and keep drawing cheap; respect reduced motion. "
+            + "BirdArt and BirdFlight may be rewritten completely.\n"
+            + "2) Floating bubble (BubbleService): no animated icon. Show only a still picture, R.drawable.ic_launcher_foreground, centre-cropped into the circle (scale it about 1.45x to hide its empty margin), "
+            + "in the bubble and anywhere else the service draws the ASCII bird. Delete BirdBubbleView flapping, BubbleArt and every use of BirdArt and BirdFlight in that file. "
+            + "Keep drag, drag-to-close, edge settle and tap to open.\n"
+            + "3) Redesign the floating panel inside the Telegram Web screen (assets/tg_panel.js): a new, clean, compact look matching the app theme (collapsed pill and expanded card, clear count and progress, large touch targets). "
+            + "Change only CSS and markup building; the link collecting, sweeping, saving and the window.MemooTg calls must work exactly as before.";
+    private static final String CHAT = "A bigger step: split Home and Chat.\n"
+            + "1) New screens/DashboardScreen.kt and make it the Home tab: information only, no chat input. Keep the MemooLogo header and show everything at a glance: "
+            + "today's replies against the daily goal, pending links and folders, each AI account with its status and what is running now, recent activity, and shortcuts to Links, Agent, History and Telegram. "
+            + "Use the same data calls as HomeScreen.kt (read only; leave it in place).\n"
+            + "2) New screens/ChatTabScreen.kt and add a 'Chat' tab to the bottom bar right beside Agent, with its own icon; make the bar fit six tabs on a narrow phone. "
+            + "The image 'chatref' is the layout reference: calm dark page, small round buttons at the top, a centred mark with a greeting by time of day, and a large rounded input pill at the bottom. "
+            + "Use the MEMOO bird or wordmark as the mark and MEMOO colours; do not copy the other app's logo or name. Show only buttons that really work (account picker, chat list, new chat, send). "
+            + "The chat list shows all saved chats of every account; opening one selects that account and chat the same way DirectChatScreen does, then navigates to 'chat'. "
+            + "Sending sets ChatDraft.pending and navigates to 'chat'.\n"
+            + "3) Restyle DirectChatScreen.kt with the same separate chat design (header, background, bubbles, input pill), so every chat looks like one family, different from the rest of the app.";
     private static final String LOGO = "1) Fix the build error `LinksScreen.kt:34 Unresolved reference 'matchParentSize'` (it is a BoxScope member, so it cannot be imported).\n"
             + "2) Redesign the MEMOO header logo on the home screen. In the screenshot 'header' the current dot-matrix board (circled in red) does not fit the screen well. "
             + "Create components/MemooLogo.kt: an animated bird logo made of ASCII characters in the spirit of the image 'bird' (draw your own bird; wings flap and characters shimmer), "
@@ -44,7 +65,15 @@ final class Runner {
             {"TG link collect", "animated Telegram link collect screens with live progress and collected count.", "tg", "screens/TgScreen.kt screens/TgSetupsScreen.kt"},
             {"History", "animated history screen.", "history", "screens/HistoryScreen.kt"},
             {"Settings", "animated settings screen with an icon for each setting.", "set1 set2 set3 set4", "screens/SettingsScreen.kt"},
-            {"Bird logo + build fix", LOGO, "header bird font", "+components/MemooLogo.kt components/LedBoard.kt screens/HomeScreen.kt screens/SettingsScreen.kt screens/LinksScreen.kt", "edit"}};
+            {"Bird logo + build fix", LOGO, "header bird font", "+components/MemooLogo.kt components/LedBoard.kt screens/HomeScreen.kt screens/SettingsScreen.kt screens/LinksScreen.kt", "edit"},
+            // File marks: + new, = may be returned complete, ~ read only; "app/..." is a full path
+            {"Real bird, photo bubble, TG panel", BIRD, "", "=components/BirdArt.kt =components/BirdFlight.kt =components/MemooLogo.kt "
+                    + "app/src/main/java/com/memoo/app/bubble/BubbleService.kt app/src/main/assets/tg_panel.js", "edit"},
+            {"Info Home + Chat tab", CHAT, "chatref", "MemooApp.kt components/GlassNavBar.kt screens/DirectChatScreen.kt "
+                    + "+screens/DashboardScreen.kt +screens/ChatTabScreen.kt ~screens/HomeScreen.kt ~components/MemooLogo.kt "
+                    + "~app/src/main/java/com/memoo/app/bridge/ChatRunner.kt ~app/src/main/java/com/memoo/app/data/AccountEntity.kt "
+                    + "~app/src/main/java/com/memoo/app/data/AccountDao.kt ~app/src/main/java/com/memoo/app/data/ChatSessionDao.kt "
+                    + "~app/src/main/java/com/memoo/app/data/ChatSessionEntity.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
@@ -114,11 +143,20 @@ final class Runner {
         api(p, REPO + "/merges", new JSONObject().put("base", BRANCH).put("head", "main"));
     }
 
-    static List<String> files(int index) {
+    private static String path(String entry) {
+        String f = entry.replaceFirst("^[+=~]", "");
+        return f.startsWith("app/") ? f : UI + f;
+    }
+
+    // Paths of a step's files; mark "" = all files the step may change
+    private static List<String> marked(int index, String mark) {
         List<String> paths = new ArrayList<>();
-        for (String f : STEPS[index][3].split(" ")) paths.add(UI + f.replace("+", ""));
+        for (String f : STEPS[index][3].split(" "))
+            if (mark.isEmpty() ? !f.startsWith("~") : f.startsWith(mark)) paths.add(path(f));
         return paths;
     }
+
+    static List<String> files(int index) { return marked(index, ""); }
 
     static String code(SharedPreferences p, String path) throws IOException { return api(p, REPO + "/contents/" + path + "?ref=" + BRANCH, null); }
 
@@ -129,16 +167,20 @@ final class Runner {
         boolean edit = s.length > 4;
         List<String> paths = files(index);
         // Later steps see the new theme but may not rewrite it
-        List<String> readOnly = index == 0 ? new ArrayList<>() : Collections.singletonList(UI + "theme/Theme.kt");
+        List<String> readOnly = marked(index, "~");
+        if (index > 0) readOnly.add(UI + "theme/Theme.kt");
+        List<String> fresh = marked(index, "+");
         List<String> all = new ArrayList<>(paths);
         all.addAll(readOnly);
         Map<String, String> old = new HashMap<>();
         StringBuilder text = new StringBuilder((edit ? EDIT_PROMPT : PROMPT) + s[1] + "\n\n");
+        for (String path : marked(index, "="))
+            text.append("You may return this file complete instead of as edits: ").append(path).append('\n');
         for (String path : all) {
             String code;
             try { code = code(p, path); }
             catch (IOException e) {
-                if (String.valueOf(e.getMessage()).startsWith("404") && (" " + s[3]).contains(" +" + path.substring(UI.length()))) continue;
+                if (String.valueOf(e.getMessage()).startsWith("404") && fresh.contains(path)) continue;
                 throw e;
             }
             old.put(path, code);
@@ -157,7 +199,7 @@ final class Runner {
         // partial: reply that was cut off. ready: full reply that is not committed yet
         File partial = new File(app.getFilesDir(), "partial_" + index + ".txt");
         File ready = new File(app.getFilesDir(), "ready_" + index + ".txt");
-        if (ready.exists()) return commit(p, s, label, paths, old, new String(all(new FileInputStream(ready)), StandardCharsets.UTF_8), ready);
+        if (ready.exists()) return commit(p, index, label, paths, old, new String(all(new FileInputStream(ready)), StandardCharsets.UTF_8), ready);
         String prior = partial.exists() ? new String(all(new FileInputStream(partial)), StandardCharsets.UTF_8) : "";
         prior = prior.substring(0, prior.lastIndexOf('\n') + 1);
         save(partial, prior, false);
@@ -218,15 +260,17 @@ final class Runner {
         if (stopping) return false;
         if (!finish.equals("stop")) throw new IOException(s[0] + ": reply puro ashe ni. Start chaple baki ta likhbe.");
         if (!partial.renameTo(ready)) throw new IOException("Reply save hoyni");
-        return commit(p, s, label, paths, old, answer.toString(), ready);
+        return commit(p, index, label, paths, old, answer.toString(), ready);
     }
 
     private static void save(File f, String text, boolean append) throws IOException {
         try (OutputStream o = new FileOutputStream(f, append)) { o.write(text.getBytes(StandardCharsets.UTF_8)); }
     }
 
-    private static boolean commit(SharedPreferences p, String[] s, String label, List<String> paths, Map<String, String> old,
+    private static boolean commit(SharedPreferences p, int index, String label, List<String> paths, Map<String, String> old,
                                   String answer, File ready) throws Exception {
+        String[] s = STEPS[index];
+        List<String> whole = marked(index, "=");
 
         JSONArray items = new JSONArray();
         Matcher m = Pattern.compile("(?ms)^(`{3,})(\\w*)[ \\t]+(\\S+)[ \\t]*\\n(.*?)^\\1[ \\t]*$").matcher(answer);
@@ -247,8 +291,8 @@ final class Runner {
                     changed.put(path, now);
                 }
             } else {
-                // Edit steps may only send a whole file when it is new
-                if (s.length > 4 && now != null) continue;
+                // Edit steps may only send a whole file when it is new or marked "="
+                if (s.length > 4 && now != null && !whole.contains(path)) continue;
                 if (now != null && code.length() < now.length() / 2) { ready.delete(); throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni."); }
                 changed.put(path, code);
             }
