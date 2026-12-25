@@ -33,7 +33,7 @@ public class ChatActivity extends Activity {
     private volatile boolean stopped;
     private boolean busy;
     private int rounds;
-    private String fileList, fileListFor;
+    private String fileList, fileListFor, branchList;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -455,10 +455,14 @@ public class ChatActivity extends Activity {
             try {
                 String system = SYS + "\n" + rules;
                 if (!repo.isEmpty()) {
-                    if (!(repo + "@" + branch).equals(fileListFor)) listFiles(repo, branch);
+                    if (!(repo + "@" + branch).equals(fileListFor)) {
+                        branchList = branchNames(repo);
+                        listFiles(repo, branch);
+                    }
                     system += "\nYou are connected to the GitHub repository " + repo + " (branch " + branch + ") through this app, so never say you cannot access it. "
                             + "To read files, reply with a short note and a code block that starts with ```read and holds one file path per line (at most 8); the app sends their contents back. "
-                            + "Read a file before changing it. To change or create files, return each one complete with its path in the code fence; the user commits them with a button.\nFiles:\n" + fileList;
+                            + "Branches: " + branchList.replace("\n", ", ") + ". To read another branch write ```read BRANCHNAME, and use a single line with . to get that branch's file list. "
+                            + "The user switches the working branch with GitHub, then Branch. Read a file before changing it. To change or create files, return each one complete with its path in the code fence; the user commits them with a button.\nFiles:\n" + fileList;
                 }
                 JSONArray history = new JSONArray().put(new JSONObject().put("role", "system").put("content", system));
                 for (int i = 0; i < chat.length(); i++) history.put(chat.get(i));
@@ -492,17 +496,21 @@ public class ChatActivity extends Activity {
                     }
                 }
                 // Fetch whatever the reply asked to read
-                Matcher m = Pattern.compile("(?ms)^```read[^\\n]*\\n(.*?)^```").matcher(answer);
+                Matcher m = Pattern.compile("(?ms)^```read[ \\t]*([^\\s`]*)[^\\n]*\\n(.*?)^```").matcher(answer);
                 StringBuilder got = new StringBuilder(), list = new StringBuilder();
                 int n = 0;
                 while (!repo.isEmpty() && !stopped && m.find()) {
-                    for (String path : m.group(1).split("\n")) {
+                    String from = m.group(1).isEmpty() ? branch : m.group(1);
+                    for (String path : m.group(2).split("\n")) {
                         path = path.trim();
                         if (path.isEmpty() || n >= 8 || got.length() > 300000) continue;
                         String code;
-                        try { code = api("/repos/" + repo + "/contents/" + Uri.encode(path, "/") + "?ref=" + Uri.encode(branch), "GET", null); }
+                        try {
+                            code = path.equals(".") ? files(repo, from)
+                                    : api("/repos/" + repo + "/contents/" + Uri.encode(path, "/") + "?ref=" + Uri.encode(from), "GET", null);
+                        }
                         catch (IOException e) { code = "(could not read: " + e.getMessage() + ")"; }
-                        got.append("File: ").append(path).append("\n````\n").append(code).append("\n````\n\n");
+                        got.append("File: ").append(path).append(from.equals(branch) ? "" : " (branch " + from + ")").append("\n````\n").append(code).append("\n````\n\n");
                         list.append(n++ == 0 ? "" : ", ").append(path.substring(path.lastIndexOf('/') + 1));
                     }
                 }
@@ -544,6 +552,11 @@ public class ChatActivity extends Activity {
     }
 
     private void listFiles(String repo, String branch) throws Exception {
+        fileList = files(repo, branch);
+        fileListFor = repo + "@" + branch;
+    }
+
+    private String files(String repo, String branch) throws IOException, JSONException {
         JSONArray a = new JSONObject(api("/repos/" + repo + "/git/trees/" + Uri.encode(branch) + "?recursive=1", "GET", null)).getJSONArray("tree");
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < a.length() && b.length() < 60000; i++) {
@@ -552,8 +565,7 @@ public class ChatActivity extends Activity {
             if (f.getString("type").equals("blob") && !path.matches("(?i).*\\.(png|jpe?g|gif|webp|ico|woff2?|ttf|zip|jar|apk|mp3|mp4|pdf)$"))
                 b.append(path).append('\n');
         }
-        fileList = b.toString();
-        fileListFor = repo + "@" + branch;
+        return b.toString();
     }
 
     // ---- GitHub ----
@@ -594,8 +606,31 @@ public class ChatActivity extends Activity {
                     put("link", "");
                     render();
                 });
-        if (linked) b.setNeutralButton("File attach", (d, w) -> { save.run(); tree(false); });
+        if (linked) b.setNeutralButton("Branch bodlao", (d, w) -> { save.run(); branches(); });
         b.show();
+    }
+
+    private String branchNames(String repo) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (int page = 1; page <= 3; page++) {
+            JSONArray a = new JSONArray(api("/repos/" + repo + "/branches?per_page=100&page=" + page, "GET", null));
+            for (int i = 0; i < a.length(); i++) b.append(a.getJSONObject(i).getString("name")).append('\n');
+            if (a.length() < 100) break;
+        }
+        return b.toString().trim();
+    }
+
+    private void branches() {
+        String repo = pref("link");
+        background(() -> branchNames(repo), all -> {
+            String[] names = all.split("\n");
+            dialog("Branch").setItems(names, (d, i) -> {
+                if (busy) return;
+                put("branch", names[i]);
+                render();
+                toast("✓ Branch: " + names[i]);
+            }).show();
+        });
     }
 
     private void repos() {
