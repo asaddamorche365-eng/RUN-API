@@ -1,0 +1,223 @@
+package com.zcode.app;
+
+import android.content.*;
+import android.net.Uri;
+import android.util.Base64;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.regex.*;
+
+// Runs the redesign steps one by one. Static, so it keeps going if the screen is recreated.
+final class Runner {
+    private static final String REPO = "/repos/asaddamorche365-eng/x-reply-apk";
+    private static final String UI = "app/src/main/java/com/memoo/app/ui/";
+    private static final String BRANCH = "zcode-changes";
+    private static final String PROMPT = "You are redesigning the UI of the Android app MEMOO (Kotlin, Jetpack Compose). It does AI X (Twitter) replies, collects X links from Telegram and has chat.\n"
+            + "Design: dark, near-monochrome halftone / dot-matrix look with one accent colour, an 'agent automation at work' feel (flowing connections, pulses), consistent shapes and icons, smooth animations (screen enter, press scale, list items, typing, loading). Animate transform and alpha where possible.\n"
+            + "Rules: change only the UI. Keep every feature, button, public function signature, state and data call working. No new libraries. Keep the name MEMOO. "
+            + "Change only the attached files and create no new files. Return each changed file COMPLETE, never shortened, in a code block whose first line is ```kotlin followed by the exact full path. "
+            + "Screenshots, if attached, show the current screens.\n\nThis step: ";
+    // Title, task, screenshots, files under ui/
+    static final String[][] STEPS = {
+            {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
+            {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
+            {"Agent", "animated agent accounts screen with an icon for each app.", "agent", "screens/AgentScreen.kt"},
+            {"Chat box", "animated chat screen: bubbles, typing indicator, input box, send button.", "", "screens/DirectChatScreen.kt"},
+            {"AI X Reply", "animated X reply screen, post preview and reply cards.", "", "screens/ReplyScreen.kt screens/PostPreviewCard.kt screens/ReplyFileCard.kt"},
+            {"Links", "animated links screen.", "links", "screens/LinksScreen.kt"},
+            {"TG link collect", "animated Telegram link collect screens with live progress and collected count.", "tg", "screens/TgScreen.kt screens/TgSetupsScreen.kt"},
+            {"History", "animated history screen.", "history", "screens/HistoryScreen.kt"},
+            {"Settings", "animated settings screen with an icon for each setting.", "set1 set2 set3 set4", "screens/SettingsScreen.kt"}};
+
+    static volatile boolean running, stopping;
+    static volatile String status = "Ready";
+    private static volatile HttpURLConnection live;
+
+    static void stop() {
+        stopping = true;
+        status = "Thamano hocche...";
+        HttpURLConnection c = live;
+        if (c != null) new Thread(c::disconnect).start();
+    }
+
+    static synchronized void start(Context context) {
+        if (running) return;
+        running = true;
+        stopping = false;
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            SharedPreferences p = app.getSharedPreferences("chat", Context.MODE_PRIVATE);
+            try {
+                status = "Repo ready korchi...";
+                branch(p);
+                for (int i = 0; i < STEPS.length && !stopping; i++) {
+                    if ((p.getInt("done", 0) & 1 << i) != 0) continue;
+                    if (!step(app, p, i)) return;
+                    p.edit().putInt("done", p.getInt("done", 0) | 1 << i).commit();
+                }
+                status = stopping ? "Thamano hoyeche. Start chaple ekhan theke cholbe." : "✓ Sob shesh. Commit: " + BRANCH + " branch";
+            } catch (Exception e) {
+                status = stopping ? "Thamano hoyeche." : "❌ " + e.getMessage();
+            } finally {
+                live = null;
+                running = false;
+            }
+        }).start();
+    }
+
+    // Work branch is made from main, or brought up to date with main
+    private static void branch(SharedPreferences p) throws Exception {
+        try {
+            api(p, REPO + "/git/ref/heads/" + BRANCH, null);
+        } catch (IOException e) {
+            if (!String.valueOf(e.getMessage()).startsWith("404")) throw e;
+            String sha = new JSONObject(api(p, REPO + "/git/ref/heads/main", null)).getJSONObject("object").getString("sha");
+            api(p, REPO + "/git/refs", new JSONObject().put("ref", "refs/heads/" + BRANCH).put("sha", sha));
+            return;
+        }
+        api(p, REPO + "/merges", new JSONObject().put("base", BRANCH).put("head", "main"));
+    }
+
+    private static boolean step(Context app, SharedPreferences p, int index) throws Exception {
+        String[] s = STEPS[index];
+        String label = (index + 1) + "/" + STEPS.length + " " + s[0];
+        status = label + ": file porchi...";
+        List<String> paths = new ArrayList<>();
+        for (String f : s[3].split(" ")) paths.add(UI + f);
+        // Later steps see the new theme but may not rewrite it
+        List<String> readOnly = index == 0 ? new ArrayList<>() : Collections.singletonList(UI + "theme/Theme.kt");
+        List<String> all = new ArrayList<>(paths);
+        all.addAll(readOnly);
+        Map<String, String> old = new HashMap<>();
+        StringBuilder text = new StringBuilder(PROMPT + s[1] + "\n\n");
+        for (String path : all) {
+            String code = api(p, REPO + "/contents/" + path + "?ref=" + BRANCH, null);
+            old.put(path, code);
+            text.append("File").append(readOnly.contains(path) ? " (read only)" : "").append(": ").append(path).append("\n````\n").append(code).append("\n````\n\n");
+        }
+        JSONArray content = new JSONArray().put(new JSONObject().put("type", "text").put("text", text.toString()));
+        long estimate = text.length() / 3;
+        for (String shot : s[2].split(" ")) {
+            if (shot.isEmpty()) continue;
+            byte[] jpg = bytes(p, REPO + "/contents/design/ss/" + shot + ".jpg?ref=memoo-design");
+            content.put(new JSONObject().put("type", "image_url").put("image_url",
+                    new JSONObject().put("url", "data:image/jpeg;base64," + Base64.encodeToString(jpg, Base64.NO_WRAP))));
+            estimate += 3000;
+        }
+        long room = Math.min(64000, Budget.left(app) - estimate);
+        if (room < 16000) {
+            status = "Ajker token limit shesh. Sokal 6 tar por Start, ba Force start.";
+            return false;
+        }
+        if (stopping) return false;
+        String body = new JSONObject().put("model", p.getString("astra", "gpt-6.3-astra")).put("stream", true)
+                .put("stream_options", new JSONObject().put("include_usage", true)).put("max_completion_tokens", room)
+                .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content))).toString();
+
+        status = label + ": AI vabche...";
+        StringBuilder answer = new StringBuilder();
+        String finish = "";
+        long used = 0;
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://api.openai.com/v1/chat/completions").openConnection();
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(900000);
+            c.setRequestProperty("Authorization", "Bearer " + p.getString("key", ""));
+            live = c;
+            write(c, body);
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(open(c), StandardCharsets.UTF_8))) {
+                for (String line; !stopping && (line = r.readLine()) != null; ) {
+                    if (!line.startsWith("data:")) continue;
+                    String data = line.substring(5).trim();
+                    if (data.equals("[DONE]")) break;
+                    JSONObject chunk = new JSONObject(data);
+                    JSONObject u = chunk.optJSONObject("usage");
+                    if (u != null) used = u.optLong("prompt_tokens") + u.optLong("completion_tokens");
+                    JSONArray choices = chunk.optJSONArray("choices");
+                    if (choices == null || choices.length() == 0) continue;
+                    JSONObject choice = choices.getJSONObject(0);
+                    if (!choice.isNull("finish_reason")) finish = choice.getString("finish_reason");
+                    JSONObject delta = choice.optJSONObject("delta");
+                    if (delta != null && !delta.isNull("content")) {
+                        answer.append(delta.getString("content"));
+                        status = label + ": code likhche (" + answer.length() / 1000 + "k)";
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // A request that was accepted is billed even if the reply is cut off
+            if (live != null && live.getResponseCode() < 300) Budget.add(app, estimate + answer.length() / 3);
+            throw e;
+        }
+        Budget.add(app, used > 0 ? used : estimate + answer.length() / 3);
+        if (stopping) return false;
+        if (!finish.equals("stop")) throw new IOException(s[0] + ": reply puro ashe ni (" + finish + "). Commit hoyni.");
+
+        JSONArray items = new JSONArray();
+        Matcher m = Pattern.compile("(?ms)^(`{3,})\\w*[ \\t]+(\\S+)[ \\t]*\\n(.*?)^\\1[ \\t]*$").matcher(answer);
+        while (m.find()) {
+            String path = m.group(2), code = m.group(3);
+            if (!paths.contains(path)) continue;
+            if (code.length() < old.get(path).length() / 2) throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni.");
+            items.put(new JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("content", code));
+        }
+        if (items.length() == 0) throw new IOException(s[0] + ": kono file ashe ni.");
+        status = label + ": commit korchi...";
+        String git = REPO + "/git/";
+        String head = new JSONObject(api(p, git + "ref/heads/" + BRANCH, null)).getJSONObject("object").getString("sha");
+        String base = new JSONObject(api(p, git + "commits/" + head, null)).getJSONObject("tree").getString("sha");
+        String tree = new JSONObject(api(p, git + "trees", new JSONObject().put("base_tree", base).put("tree", items))).getString("sha");
+        String commit = new JSONObject(api(p, git + "commits", new JSONObject().put("message", "New UI: " + s[0])
+                .put("tree", tree).put("parents", new JSONArray().put(head)))).getString("sha");
+        HttpURLConnection c = github(p, git + "refs/heads/" + BRANCH);
+        c.setRequestMethod("PATCH");
+        write(c, new JSONObject().put("sha", commit).toString());
+        open(c).close();
+        return true;
+    }
+
+    private static HttpURLConnection github(SharedPreferences p, String path) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com" + path).openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(60000);
+        c.setRequestProperty("Authorization", "Bearer " + p.getString("token", ""));
+        c.setRequestProperty("Accept", path.contains("/contents/") ? "application/vnd.github.raw+json" : "application/vnd.github+json");
+        return c;
+    }
+
+    // GET when send is null, otherwise POST
+    private static String api(SharedPreferences p, String path, JSONObject send) throws IOException {
+        if (send == null) return new String(bytes(p, path), StandardCharsets.UTF_8);
+        HttpURLConnection c = github(p, path);
+        write(c, send.toString());
+        return new String(all(open(c)), StandardCharsets.UTF_8);
+    }
+
+    private static byte[] bytes(SharedPreferences p, String path) throws IOException { return all(open(github(p, path))); }
+
+    private static byte[] all(InputStream in) throws IOException {
+        try (InputStream i = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = i.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    private static void write(HttpURLConnection c, String json) throws IOException {
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        try (OutputStream o = c.getOutputStream()) { o.write(json.getBytes(StandardCharsets.UTF_8)); }
+    }
+
+    private static InputStream open(HttpURLConnection c) throws IOException {
+        int code = c.getResponseCode();
+        if (code < 300) return c.getInputStream();
+        InputStream err = c.getErrorStream();
+        String why = err == null ? "" : new String(all(err), StandardCharsets.UTF_8);
+        throw new IOException(code + ": " + c.getURL().getHost() + " " + why.substring(0, Math.min(400, why.length())));
+    }
+}

@@ -1,0 +1,163 @@
+package com.zcode.app;
+
+import android.app.*;
+import android.content.*;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+import java.util.Locale;
+
+public class RunActivity extends Activity {
+    private static final String[] MODELS = {"gpt-6.3-astra", "gpt-6.2-astra"};
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private SharedPreferences prefs;
+    private TextView status, steps, tokens, start;
+    private ProgressBar progress;
+    private final Runnable tick = new Runnable() {
+        public void run() {
+            update();
+            ui.postDelayed(this, 500);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("chat", MODE_PRIVATE);
+        getWindow().setStatusBarColor(0xff07070a);
+        getWindow().setNavigationBarColor(0xff07070a);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        FrameLayout root = new FrameLayout(this);
+        root.addView(new AgentView(this));
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(20), 0, dp(20), dp(14));
+        column.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(shape(0xee111117, 20));
+        status = text(14, 0xffffffff);
+        card.addView(status);
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(Runner.STEPS.length);
+        progress.setProgressTintList(ColorStateList.valueOf(0xff7c5cff));
+        card.addView(progress, new LinearLayout.LayoutParams(-1, dp(18)));
+        steps = text(13, 0xffb8b8c6);
+        card.addView(steps);
+        tokens = text(12, 0xff8b8b99);
+        tokens.setPadding(0, dp(8), 0, 0);
+        card.addView(tokens);
+        column.addView(card);
+
+        start = text(18, 0xffffffff);
+        start.setGravity(Gravity.CENTER);
+        start.setBackground(shape(0xff7c5cff, 28));
+        start.setOnClickListener(v -> press());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(56));
+        p.setMargins(0, dp(12), 0, dp(6));
+        column.addView(start, p);
+        LinearLayout row = new LinearLayout(this);
+        row.addView(link("⚙ Key / token", v -> settings()), new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(link("Chat", v -> startActivity(new Intent(this, ChatActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
+        column.addView(row);
+        root.addView(column);
+        setContentView(root);
+    }
+
+    @Override protected void onResume() { super.onResume(); tick.run(); }
+    @Override protected void onPause() { super.onPause(); ui.removeCallbacks(tick); }
+
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+
+    private TextView text(int size, int color) {
+        TextView t = new TextView(this);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setLineSpacing(0, 1.15f);
+        return t;
+    }
+
+    private TextView link(String label, View.OnClickListener click) {
+        TextView t = text(14, 0xffd0d0da);
+        t.setText(label);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(10), 0, dp(10));
+        t.setOnClickListener(click);
+        return t;
+    }
+
+    private GradientDrawable shape(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    private void update() {
+        int done = prefs.getInt("done", 0), count = 0;
+        StringBuilder list = new StringBuilder();
+        for (int i = 0; i < Runner.STEPS.length; i++) {
+            boolean ok = (done & 1 << i) != 0;
+            if (ok) count++;
+            list.append(ok ? "● " : "○ ").append(Runner.STEPS[i][0]).append(i < Runner.STEPS.length - 1 ? "\n" : "");
+        }
+        steps.setText(list);
+        progress.setProgress(count);
+        status.setText(count + "/" + Runner.STEPS.length + " · " + Runner.status);
+        tokens.setText(String.format(Locale.US, "Aj: %,d / %,d token · 6 AM e reset", Budget.used(this), Budget.cap(this)));
+        start.setText(Runner.running ? "■ Stop" : Budget.left(this) < 100000 ? "Force start" : "▶ Start");
+    }
+
+    private AlertDialog.Builder dialog(String title) {
+        return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
+    }
+
+    private void press() {
+        if (Runner.running) { Runner.stop(); return; }
+        if (prefs.getString("key", "").isEmpty() || prefs.getString("token", "").isEmpty()) { settings(); return; }
+        if (prefs.getInt("done", 0) == (1 << Runner.STEPS.length) - 1) {
+            dialog("Sob step shesh. Abar shuru theke korbo? Abar token khoroch hobe.").setNegativeButton("Na", null)
+                    .setPositiveButton("Ha", (d, w) -> { prefs.edit().putInt("done", 0).commit(); press(); }).show();
+            return;
+        }
+        if (Budget.left(this) < 100000) {
+            dialog("Are you sure?").setMessage("Ajker 4,000,000 token limit shesh. Force start korle aro 4,000,000 porjonto khoroch hote pare, bill barbe.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("OK", (d, w) -> { Budget.force(this); Runner.start(this); }).show();
+            return;
+        }
+        Runner.start(this);
+    }
+
+    private EditText field(String hint, String value) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(value);
+        e.setTextColor(0xffffffff);
+        e.setHintTextColor(0xff8b8b99);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        return e;
+    }
+
+    private void settings() {
+        EditText key = field("OpenAI API key", prefs.getString("key", ""));
+        EditText token = field("GitHub token (x-reply-apk)", prefs.getString("token", ""));
+        Spinner model = new Spinner(this);
+        model.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, MODELS));
+        model.setSelection(MODELS[1].equals(prefs.getString("astra", "")) ? 1 : 0);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+        form.addView(key);
+        form.addView(token);
+        form.addView(model);
+        dialog("Ekbar boshalei hobe").setView(form).setNegativeButton("Close", null)
+                .setPositiveButton("Save", (d, w) -> prefs.edit().putString("key", key.getText().toString().replaceAll("\\s", ""))
+                        .putString("token", token.getText().toString().replaceAll("\\s", ""))
+                        .putString("astra", MODELS[model.getSelectedItemPosition()]).apply()).show();
+    }
+}
