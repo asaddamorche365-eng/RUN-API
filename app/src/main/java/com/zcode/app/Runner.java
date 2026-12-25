@@ -121,18 +121,32 @@ final class Runner {
                     new JSONObject().put("url", "data:image/jpeg;base64," + Base64.encodeToString(jpg, Base64.NO_WRAP))));
             estimate += 3000;
         }
+        // partial: reply that was cut off. ready: full reply that is not committed yet
+        File partial = new File(app.getFilesDir(), "partial_" + index + ".txt");
+        File ready = new File(app.getFilesDir(), "ready_" + index + ".txt");
+        if (ready.exists()) return commit(p, s, label, paths, old, new String(all(new FileInputStream(ready)), StandardCharsets.UTF_8), ready);
+        String prior = partial.exists() ? new String(all(new FileInputStream(partial)), StandardCharsets.UTF_8) : "";
+        prior = prior.substring(0, prior.lastIndexOf('\n') + 1);
+        save(partial, prior, false);
+        estimate += prior.length() / 3;
         long room = Math.min(64000, Budget.left(app) - estimate);
         if (room < 16000) {
             status = "Ajker token limit shesh. Sokal 6 tar por Start, ba Force start.";
             return false;
         }
         if (stopping) return false;
+        JSONArray messages = new JSONArray().put(new JSONObject().put("role", "user").put("content", content));
+        if (!prior.isEmpty()) {
+            messages.put(new JSONObject().put("role", "assistant").put("content", prior));
+            messages.put(new JSONObject().put("role", "user").put("content",
+                    "Your reply was cut off. Continue from exactly the next line. Repeat nothing, add no introduction and do not reopen the current code block."));
+        }
         String body = new JSONObject().put("model", p.getString("astra", "gpt-6.3-astra")).put("stream", true)
                 .put("stream_options", new JSONObject().put("include_usage", true)).put("max_completion_tokens", room)
-                .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content))).toString();
+                .put("messages", messages).toString();
 
-        status = label + ": AI vabche...";
-        StringBuilder answer = new StringBuilder();
+        status = label + (prior.isEmpty() ? ": AI vabche..." : ": ager jayga theke likhche...");
+        StringBuilder answer = new StringBuilder(prior);
         String finish = "";
         long used = 0;
         try {
@@ -157,28 +171,39 @@ final class Runner {
                     JSONObject delta = choice.optJSONObject("delta");
                     if (delta != null && !delta.isNull("content")) {
                         answer.append(delta.getString("content"));
+                        save(partial, delta.getString("content"), true);
                         status = label + ": code likhche (" + answer.length() / 1000 + "k)";
                     }
                 }
             }
         } catch (Exception e) {
             // A request that was accepted is billed even if the reply is cut off
-            Budget.add(app, answer.length() > 0 ? estimate + answer.length() / 3 : 0);
+            Budget.add(app, answer.length() > prior.length() ? estimate + (answer.length() - prior.length()) / 3 : 0);
             throw e;
         }
-        Budget.add(app, used > 0 ? used : estimate + answer.length() / 3);
+        Budget.add(app, used > 0 ? used : estimate + (answer.length() - prior.length()) / 3);
         if (stopping) return false;
-        if (!finish.equals("stop")) throw new IOException(s[0] + ": reply puro ashe ni (" + finish + "). Commit hoyni.");
+        if (!finish.equals("stop")) throw new IOException(s[0] + ": reply puro ashe ni. Start chaple baki ta likhbe.");
+        if (!partial.renameTo(ready)) throw new IOException("Reply save hoyni");
+        return commit(p, s, label, paths, old, answer.toString(), ready);
+    }
+
+    private static void save(File f, String text, boolean append) throws IOException {
+        try (OutputStream o = new FileOutputStream(f, append)) { o.write(text.getBytes(StandardCharsets.UTF_8)); }
+    }
+
+    private static boolean commit(SharedPreferences p, String[] s, String label, List<String> paths, Map<String, String> old,
+                                  String answer, File ready) throws Exception {
 
         JSONArray items = new JSONArray();
         Matcher m = Pattern.compile("(?ms)^(`{3,})\\w*[ \\t]+(\\S+)[ \\t]*\\n(.*?)^\\1[ \\t]*$").matcher(answer);
         while (m.find()) {
             String path = m.group(2), code = m.group(3);
             if (!paths.contains(path)) continue;
-            if (code.length() < old.get(path).length() / 2) throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni.");
+            if (code.length() < old.get(path).length() / 2) { ready.delete(); throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni."); }
             items.put(new JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("content", code));
         }
-        if (items.length() == 0) throw new IOException(s[0] + ": kono file ashe ni.");
+        if (items.length() == 0) { ready.delete(); throw new IOException(s[0] + ": kono file ashe ni."); }
         status = label + ": commit korchi...";
         String git = REPO + "/git/";
         String head = new JSONObject(api(p, git + "ref/heads/" + BRANCH, null)).getJSONObject("object").getString("sha");
@@ -190,6 +215,7 @@ final class Runner {
         c.setRequestMethod("PATCH");
         write(c, new JSONObject().put("sha", commit).toString());
         open(c).close();
+        ready.delete();
         return true;
     }
 
