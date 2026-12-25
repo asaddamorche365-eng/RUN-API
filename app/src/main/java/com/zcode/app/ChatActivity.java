@@ -14,6 +14,7 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.*;
 
 public class ChatActivity extends Activity {
     private static final String[] MODELS = {"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6-astra"};
@@ -31,6 +32,8 @@ public class ChatActivity extends Activity {
     private volatile HttpURLConnection live;
     private volatile boolean stopped;
     private boolean busy;
+    private int rounds;
+    private String fileList, fileListFor;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -279,7 +282,7 @@ public class ChatActivity extends Activity {
     }
 
     private void render() {
-        modelChip.setText(model() + " ▾");
+        modelChip.setText(model() + (pref("link").isEmpty() ? "" : " · " + pref("link").substring(pref("link").indexOf('/') + 1)) + " ▾");
         showFiles();
         list.removeAllViews();
         if (msgs.length() == 0) {
@@ -407,31 +410,38 @@ public class ChatActivity extends Activity {
         String q = input.getText().toString().trim(), key = pref("key");
         if (q.isEmpty() && attached.isEmpty()) return;
         if (key.isEmpty()) { settings(); return; }
-        long guess = estimate() + q.length() / 3, room = Math.min(64000, Budget.left(this) - guess);
-        if (room < 4000) {
-            dialog("Are you sure?").setMessage("Ajker 4,000,000 token limit shesh. Force korle aro 4,000,000 porjonto khoroch hote pare.")
-                    .setNegativeButton("Cancel", null).setPositiveButton("OK", (d, w) -> { Budget.force(this); send(); }).show();
-            return;
-        }
-        String body;
+        LinkedHashMap<String, String> sent = new LinkedHashMap<>(attached);
         try {
             StringBuilder content = new StringBuilder();
             for (Map.Entry<String, String> f : attached.entrySet())
                 content.append("File: ").append(f.getKey()).append("\n````\n").append(f.getValue()).append("\n````\n\n");
             String show = attached.isEmpty() ? q : q + "\n📎 " + String.join(", ", attached.keySet());
             msgs.put(new JSONObject().put("role", "user").put("content", content.append(q).toString()).put("show", show));
-            JSONArray history = new JSONArray().put(new JSONObject().put("role", "system").put("content", SYS + "\n" + pref("rules")));
-            for (int i = 0; i < msgs.length(); i++) {
-                JSONObject m = msgs.getJSONObject(i);
-                history.put(new JSONObject().put("role", m.getString("role")).put("content", m.getString("content")));
-            }
-            body = new JSONObject().put("model", model()).put("stream", true).put("max_completion_tokens", room).put("stream_options", new JSONObject().put("include_usage", true)).put("messages", history).toString();
         } catch (JSONException e) { toast(e.getMessage()); return; }
-        LinkedHashMap<String, String> sent = new LinkedHashMap<>(attached);
         attached.clear();
         input.setText("");
+        rounds = 0;
+        ask(q, sent);
+    }
+
+    // Sends the chat. q is null when the app is only handing over files the AI asked for.
+    private void ask(String q, LinkedHashMap<String, String> sent) {
+        String key = pref("key"), repo = pref("link"), branch = pref("branch"), rules = pref("rules"), model = model();
         persist();
         render();
+        long guess = estimate() + (repo.isEmpty() ? 0 : 5000), room = Math.min(64000, Budget.left(this) - guess);
+        if (room < 4000) {
+            dialog("Are you sure?").setMessage("Ajker 4,000,000 token limit shesh. Force korle aro 4,000,000 porjonto khoroch hote pare.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("OK", (d, w) -> { Budget.force(this); ask(q, sent); }).show();
+            return;
+        }
+        JSONArray chat = new JSONArray();
+        try {
+            for (int i = 0; i < msgs.length(); i++) {
+                JSONObject m = msgs.getJSONObject(i);
+                chat.put(new JSONObject().put("role", m.getString("role")).put("content", m.getString("content")));
+            }
+        } catch (JSONException e) { toast(e.getMessage()); return; }
         busy = true;
         stopped = false;
         send.setText("■");
@@ -441,8 +451,19 @@ public class ChatActivity extends Activity {
         new Thread(() -> {
             StringBuilder answer = new StringBuilder();
             long[] used = new long[2];
-            String error = null;
+            String error = null, files = null, names = null;
             try {
+                String system = SYS + "\n" + rules;
+                if (!repo.isEmpty()) {
+                    if (!(repo + "@" + branch).equals(fileListFor)) listFiles(repo, branch);
+                    system += "\nYou are connected to the GitHub repository " + repo + " (branch " + branch + ") through this app, so never say you cannot access it. "
+                            + "To read files, reply with a short note and a code block that starts with ```read and holds one file path per line (at most 8); the app sends their contents back. "
+                            + "Read a file before changing it. To change or create files, return each one complete with its path in the code fence; the user commits them with a button.\nFiles:\n" + fileList;
+                }
+                JSONArray history = new JSONArray().put(new JSONObject().put("role", "system").put("content", system));
+                for (int i = 0; i < chat.length(); i++) history.put(chat.get(i));
+                String body = new JSONObject().put("model", model).put("stream", true).put("max_completion_tokens", room)
+                        .put("stream_options", new JSONObject().put("include_usage", true)).put("messages", history).toString();
                 HttpURLConnection c = (HttpURLConnection) new URL("https://api.openai.com/v1/chat/completions").openConnection();
                 c.setConnectTimeout(20000);
                 c.setReadTimeout(600000);
@@ -470,22 +491,43 @@ public class ChatActivity extends Activity {
                         }
                     }
                 }
+                // Fetch whatever the reply asked to read
+                Matcher m = Pattern.compile("(?ms)^```read[^\\n]*\\n(.*?)^```").matcher(answer);
+                StringBuilder got = new StringBuilder(), list = new StringBuilder();
+                int n = 0;
+                while (!repo.isEmpty() && !stopped && m.find()) {
+                    for (String path : m.group(1).split("\n")) {
+                        path = path.trim();
+                        if (path.isEmpty() || n >= 8 || got.length() > 300000) continue;
+                        String code;
+                        try { code = api("/repos/" + repo + "/contents/" + Uri.encode(path, "/") + "?ref=" + Uri.encode(branch), "GET", null); }
+                        catch (IOException e) { code = "(could not read: " + e.getMessage() + ")"; }
+                        got.append("File: ").append(path).append("\n````\n").append(code).append("\n````\n\n");
+                        list.append(n++ == 0 ? "" : ", ").append(path.substring(path.lastIndexOf('/') + 1));
+                    }
+                }
+                if (n > 0) { files = got.toString(); names = list.toString(); }
             } catch (Exception e) {
                 if (!stopped) error = e.getMessage();
             }
-            String problem = error;
+            String problem = error, more = files, moreNames = names;
             if (used[0] + used[1] > 0) Budget.add(this, used[0] + used[1]);
             else if (answer.length() > 0 || stopped) Budget.add(this, guess + answer.length() / 3);
             ui.post(() -> {
                 busy = false;
                 send.setText("↑");
+                boolean again = false;
                 try {
                     prefs.edit().putLong("in", prefs.getLong("in", 0) + used[0]).putLong("out", prefs.getLong("out", 0) + used[1]).apply();
                     if (answer.length() > 0) {
                         JSONObject reply = new JSONObject().put("role", "assistant").put("content", answer.toString());
                         if (used[0] + used[1] > 0) reply.put("in", used[0]).put("out", used[1]);
                         msgs.put(reply);
-                    } else {
+                        if (more != null && !stopped && ++rounds <= 6) {
+                            msgs.put(new JSONObject().put("role", "user").put("content", more).put("show", "📖 Repo theke porlam: " + moreNames));
+                            again = true;
+                        }
+                    } else if (q != null) {
                         msgs.remove(msgs.length() - 1);
                         input.setText(q);
                         attached.putAll(sent);
@@ -493,11 +535,25 @@ public class ChatActivity extends Activity {
                 } catch (JSONException e) { toast(e.getMessage()); }
                 persist();
                 render();
-                if (problem != null) dialog("OpenAI error").setMessage((problem.startsWith("403")
-                        ? "Key er permission nai. OpenAI → API keys e giye key ta \"All\" permission e dao.\n\n" : "") + problem)
+                if (problem != null) dialog("Error").setMessage((problem.startsWith("403")
+                        ? "Permission nai. API key ba GitHub token er permission dekho.\n\n" : "") + problem)
                         .setPositiveButton("OK", null).show();
+                if (again) ask(null, sent);
             });
         }).start();
+    }
+
+    private void listFiles(String repo, String branch) throws Exception {
+        JSONArray a = new JSONObject(api("/repos/" + repo + "/git/trees/" + Uri.encode(branch) + "?recursive=1", "GET", null)).getJSONArray("tree");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < a.length() && b.length() < 60000; i++) {
+            JSONObject f = a.getJSONObject(i);
+            String path = f.getString("path");
+            if (f.getString("type").equals("blob") && !path.matches("(?i).*\\.(png|jpe?g|gif|webp|ico|woff2?|ttf|zip|jar|apk|mp3|mp4|pdf)$"))
+                b.append(path).append('\n');
+        }
+        fileList = b.toString();
+        fileListFor = repo + "@" + branch;
     }
 
     // ---- GitHub ----
@@ -528,17 +584,30 @@ public class ChatActivity extends Activity {
 
     private void github() {
         EditText token = field("GitHub token", pref("token"), true);
-        dialog("GitHub").setMessage(pref("repo").isEmpty() ? "Kono repo select nai" : pref("repo"))
-                .setView(form(token)).setNegativeButton("Close", null)
-                .setNeutralButton("Repo bodlao", (d, w) -> { put("token", token.getText().toString().replaceAll("\\s", "")); repos(); })
-                .setPositiveButton("Connect", (d, w) -> {
-                    put("token", token.getText().toString().replaceAll("\\s", ""));
-                    if (pref("repo").isEmpty()) repos(); else tree();
-                }).show();
+        boolean linked = !pref("link").isEmpty();
+        Runnable save = () -> put("token", token.getText().toString().replaceAll("\\s", ""));
+        AlertDialog.Builder b = dialog("GitHub").setMessage(linked ? "✓ Connected: " + pref("link") + " (" + pref("branch") + ")" : "Kono repo connect nai")
+                .setView(form(token))
+                .setPositiveButton(linked ? "Repo bodlao" : "Repo connect", (d, w) -> { save.run(); repos(); })
+                .setNegativeButton(linked ? "Disconnect" : "Close", (d, w) -> {
+                    if (!linked || busy) return;
+                    put("link", "");
+                    render();
+                });
+        if (linked) b.setNeutralButton("File attach", (d, w) -> { save.run(); tree(false); });
+        b.show();
     }
 
     private void repos() {
-        background(() -> api("/user/repos?sort=pushed&per_page=100", "GET", null), json -> {
+        background(() -> {
+            JSONArray all = new JSONArray();
+            for (int page = 1; page <= 3; page++) {
+                JSONArray a = new JSONArray(api("/user/repos?sort=pushed&per_page=100&page=" + page, "GET", null));
+                for (int i = 0; i < a.length(); i++) all.put(a.get(i));
+                if (a.length() < 100) break;
+            }
+            return all.toString();
+        }, json -> {
             JSONArray a = new JSONArray(json);
             String[] names = new String[a.length()];
             String[] branches = new String[a.length()];
@@ -546,7 +615,20 @@ public class ChatActivity extends Activity {
                 names[i] = a.getJSONObject(i).getString("full_name");
                 branches[i] = a.getJSONObject(i).getString("default_branch");
             }
-            dialog("Repo").setItems(names, (d, i) -> { put("repo", names[i]); put("branch", branches[i]); tree(); }).show();
+            dialog("Kon repo te kaj korba?").setItems(names, (d, i) -> {
+                if (busy) return;
+                put("repo", names[i]);
+                put("branch", branches[i]);
+                put("link", names[i]);
+                // A new repo starts a new chat, so files of two projects never mix
+                msgs = new JSONArray();
+                put("chat", "");
+                attached.clear();
+                fileListFor = null;
+                persist();
+                render();
+                toast("✓ Connected: " + names[i]);
+            }).show();
         });
     }
 
@@ -595,7 +677,8 @@ public class ChatActivity extends Activity {
         StringBuilder warn = new StringBuilder(repo + "\n\n");
         for (String path : named.keySet())
             warn.append(path).append(msgs.toString().contains("File: " + path.replace("/", "\\/") + "\\n") ? "" : "  ⚠️ attach kora chilo na").append('\n');
-        EditText branch = field("Branch", "zcode-changes", false);
+        EditText branch = field("Branch", pref("branch").startsWith("zchat-") ? pref("branch")
+                : "zchat-" + new java.text.SimpleDateFormat("MMdd-HHmm", Locale.US).format(new Date()), false);
         dialog("Commit").setMessage(warn).setView(form(branch)).setNegativeButton("Cancel", null)
                 .setPositiveButton("Commit", (d, w) -> {
                     String name = branch.getText().toString().trim(), base = "/repos/" + repo + "/git/";
@@ -621,7 +704,12 @@ public class ChatActivity extends Activity {
                         if (exists) api(base + "refs/heads/" + name, "PATCH", new JSONObject().put("sha", made));
                         else api(base + "refs", "POST", new JSONObject().put("ref", "refs/heads/" + name).put("sha", made));
                         return name;
-                    }, done -> toast("✓ Commit hoyeche: " + done));
+                    }, done -> {
+                        // Later reads and commits continue from this branch
+                        if (repo.equals(pref("link"))) put("branch", done);
+                        fileListFor = null;
+                        toast("✓ Commit hoyeche: " + done);
+                    });
                 }).show();
     }
 }
