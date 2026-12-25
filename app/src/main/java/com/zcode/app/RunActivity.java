@@ -29,7 +29,6 @@ public class RunActivity extends Activity {
         prefs = getSharedPreferences("chat", MODE_PRIVATE);
         getWindow().setStatusBarColor(0xff07070a);
         getWindow().setNavigationBarColor(0xff07070a);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         FrameLayout root = new FrameLayout(this);
         root.addView(new AgentView(this));
@@ -67,6 +66,7 @@ public class RunActivity extends Activity {
         column.addView(row);
         root.addView(column);
         setContentView(root);
+        permissions();
     }
 
     @Override protected void onResume() { super.onResume(); tick.run(); }
@@ -127,10 +127,23 @@ public class RunActivity extends Activity {
         }
         if (Budget.left(this) < 100000) {
             dialog("Are you sure?").setMessage("Ajker 4,000,000 token limit shesh. Force start korle aro 4,000,000 porjonto khoroch hote pare, bill barbe.")
-                    .setNegativeButton("Cancel", null).setPositiveButton("OK", (d, w) -> { Budget.force(this); Runner.start(this); }).show();
+                    .setNegativeButton("Cancel", null).setPositiveButton("OK", (d, w) -> { Budget.force(this); run(); }).show();
             return;
         }
-        Runner.start(this);
+        run();
+    }
+
+    private void run() { startForegroundService(new Intent(this, RunService.class)); }
+
+    // Ask once for what a long background run needs
+    private void permissions() {
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        if (prefs.getBoolean("battery", false) || getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) return;
+        prefs.edit().putBoolean("battery", true).apply();
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException ignored) { }
     }
 
     private EditText field(String hint, String value) {

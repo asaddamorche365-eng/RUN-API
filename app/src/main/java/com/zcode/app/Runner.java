@@ -55,7 +55,21 @@ final class Runner {
                 branch(p);
                 for (int i = 0; i < STEPS.length && !stopping; i++) {
                     if ((p.getInt("done", 0) & 1 << i) != 0) continue;
-                    if (!step(app, p, i)) return;
+                    boolean ok;
+                    for (int attempt = 1; ; attempt++) {
+                        try {
+                            ok = step(app, p, i);
+                            break;
+                        } catch (IOException e) {
+                            // HTTP errors and bad replies start with other text; only retry a lost connection
+                            boolean lost = e instanceof SocketException || e instanceof SocketTimeoutException
+                                    || e instanceof UnknownHostException || e instanceof javax.net.ssl.SSLException;
+                            if (!lost || stopping || attempt >= 3) throw e;
+                            status = "Net kete geche, abar try korchi...";
+                            Thread.sleep(10000);
+                        }
+                    }
+                    if (!ok) return;
                     p.edit().putInt("done", p.getInt("done", 0) | 1 << i).commit();
                 }
                 status = stopping ? "Thamano hoyeche. Start chaple ekhan theke cholbe." : "✓ Sob shesh. Commit: " + BRANCH + " branch";
@@ -149,7 +163,7 @@ final class Runner {
             }
         } catch (Exception e) {
             // A request that was accepted is billed even if the reply is cut off
-            if (live != null && live.getResponseCode() < 300) Budget.add(app, estimate + answer.length() / 3);
+            Budget.add(app, answer.length() > 0 ? estimate + answer.length() / 3 : 0);
             throw e;
         }
         Budget.add(app, used > 0 ? used : estimate + answer.length() / 3);
