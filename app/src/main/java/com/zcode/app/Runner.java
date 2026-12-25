@@ -20,7 +20,20 @@ final class Runner {
             + "Rules: change only the UI. Keep every feature, button, public function signature, state and data call working. No new libraries. Keep the name MEMOO. "
             + "Change only the attached files and create no new files. Return each changed file COMPLETE, never shortened, in a code block whose first line is ```kotlin followed by the exact full path. "
             + "Screenshots, if attached, show the current screens.\n\nThis step: ";
-    // Title, task, screenshots, files under ui/
+    // For steps on very large files: small edits instead of whole files
+    private static final String EDIT_PROMPT = "You are improving the Android app MEMOO (Kotlin, Jetpack Compose). The files are large, so do NOT return whole existing files. "
+            + "A NEW file is returned complete in a block starting with ```kotlin followed by its exact full path. "
+            + "A change to an existing file is returned in a block starting with ```edit followed by the exact full path, holding one or more parts written exactly as:\n"
+            + "<<<<<<< OLD\nlines copied exactly from the file, enough to occur only once\n=======\nreplacement lines\n>>>>>>> NEW\n"
+            + "Keep every feature working and add no libraries.\n\nThis step: ";
+    private static final String LOGO = "1) Fix the build error `LinksScreen.kt:34 Unresolved reference 'matchParentSize'` (it is a BoxScope member, so it cannot be imported).\n"
+            + "2) Redesign the MEMOO header logo on the home screen. In the screenshot 'header' the current dot-matrix board (circled in red) does not fit the screen well. "
+            + "Create components/MemooLogo.kt: an animated bird logo made of ASCII characters in the spirit of the image 'bird' (draw your own bird; wings flap and characters shimmer), "
+            + "with the MEMOO wordmark beside it, sized from the available width so it never clips, next to the existing mute button.\n"
+            + "3) Offer two wordmark fonts: 'Dot' (the current dot-matrix look) and 'Toon' (chunky irregular hand-cut letters like the red 'Aa' in image 'font'). "
+            + "Draw the M, E and O of the Toon style yourself with Canvas paths; use no font file. "
+            + "Add a choice between Dot and Toon in the Look card of Settings, stored in SharedPreferences, applied immediately.";
+    // Title, task, screenshots, files under ui/ (+ marks a new file)
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -30,7 +43,8 @@ final class Runner {
             {"Links", "animated links screen.", "links", "screens/LinksScreen.kt"},
             {"TG link collect", "animated Telegram link collect screens with live progress and collected count.", "tg", "screens/TgScreen.kt screens/TgSetupsScreen.kt"},
             {"History", "animated history screen.", "history", "screens/HistoryScreen.kt"},
-            {"Settings", "animated settings screen with an icon for each setting.", "set1 set2 set3 set4", "screens/SettingsScreen.kt"}};
+            {"Settings", "animated settings screen with an icon for each setting.", "set1 set2 set3 set4", "screens/SettingsScreen.kt"},
+            {"Bird logo + build fix", LOGO, "header bird font", "+components/MemooLogo.kt components/LedBoard.kt screens/HomeScreen.kt screens/SettingsScreen.kt screens/LinksScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
@@ -102,7 +116,7 @@ final class Runner {
 
     static List<String> files(int index) {
         List<String> paths = new ArrayList<>();
-        for (String f : STEPS[index][3].split(" ")) paths.add(UI + f);
+        for (String f : STEPS[index][3].split(" ")) paths.add(UI + f.replace("+", ""));
         return paths;
     }
 
@@ -112,16 +126,21 @@ final class Runner {
         String[] s = STEPS[index];
         String label = (index + 1) + "/" + STEPS.length + " " + s[0];
         status = label + ": file porchi...";
-        List<String> paths = new ArrayList<>();
-        for (String f : s[3].split(" ")) paths.add(UI + f);
+        boolean edit = s.length > 4;
+        List<String> paths = files(index);
         // Later steps see the new theme but may not rewrite it
         List<String> readOnly = index == 0 ? new ArrayList<>() : Collections.singletonList(UI + "theme/Theme.kt");
         List<String> all = new ArrayList<>(paths);
         all.addAll(readOnly);
         Map<String, String> old = new HashMap<>();
-        StringBuilder text = new StringBuilder(PROMPT + s[1] + "\n\n");
+        StringBuilder text = new StringBuilder((edit ? EDIT_PROMPT : PROMPT) + s[1] + "\n\n");
         for (String path : all) {
-            String code = api(p, REPO + "/contents/" + path + "?ref=" + BRANCH, null);
+            String code;
+            try { code = code(p, path); }
+            catch (IOException e) {
+                if (String.valueOf(e.getMessage()).startsWith("404") && (" " + s[3]).contains(" +" + path.substring(UI.length()))) continue;
+                throw e;
+            }
             old.put(path, code);
             text.append("File").append(readOnly.contains(path) ? " (read only)" : "").append(": ").append(path).append("\n````\n").append(code).append("\n````\n\n");
         }
@@ -129,6 +148,7 @@ final class Runner {
         long estimate = text.length() / 3;
         for (String shot : s[2].split(" ")) {
             if (shot.isEmpty()) continue;
+            content.put(new JSONObject().put("type", "text").put("text", "Image '" + shot + "':"));
             byte[] jpg = bytes(p, REPO + "/contents/design/ss/" + shot + ".jpg?ref=memoo-design");
             content.put(new JSONObject().put("type", "image_url").put("image_url",
                     new JSONObject().put("url", "data:image/jpeg;base64," + Base64.encodeToString(jpg, Base64.NO_WRAP))));
@@ -209,13 +229,32 @@ final class Runner {
                                   String answer, File ready) throws Exception {
 
         JSONArray items = new JSONArray();
-        Matcher m = Pattern.compile("(?ms)^(`{3,})\\w*[ \\t]+(\\S+)[ \\t]*\\n(.*?)^\\1[ \\t]*$").matcher(answer);
+        Matcher m = Pattern.compile("(?ms)^(`{3,})(\\w*)[ \\t]+(\\S+)[ \\t]*\\n(.*?)^\\1[ \\t]*$").matcher(answer);
+        Map<String, String> changed = new LinkedHashMap<>();
         while (m.find()) {
-            String path = m.group(2), code = m.group(3);
+            String path = m.group(3), code = m.group(4);
             if (!paths.contains(path)) continue;
-            if (code.length() < old.get(path).length() / 2) { ready.delete(); throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni."); }
-            items.put(new JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("content", code));
+            String now = changed.containsKey(path) ? changed.get(path) : old.get(path);
+            if (s.length > 4 && m.group(2).equals("edit")) {
+                Matcher e = Pattern.compile("(?ms)^<<<<<<< ?\\w*\\n(.*?)^=======\\n(.*?)^>>>>>>> ?\\w*$\\n?").matcher(code);
+                while (e.find()) {
+                    int at = now == null ? -1 : now.indexOf(e.group(1));
+                    if (at < 0 || now.indexOf(e.group(1), at + 1) >= 0) {
+                        ready.delete();
+                        throw new IOException(s[0] + ": " + path.substring(path.lastIndexOf('/') + 1) + " er edit mile ni, commit hoyni. Start chaple abar.");
+                    }
+                    now = now.substring(0, at) + e.group(2) + now.substring(at + e.group(1).length());
+                    changed.put(path, now);
+                }
+            } else {
+                // Edit steps may only send a whole file when it is new
+                if (s.length > 4 && now != null) continue;
+                if (now != null && code.length() < now.length() / 2) { ready.delete(); throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni."); }
+                changed.put(path, code);
+            }
         }
+        for (Map.Entry<String, String> f : changed.entrySet())
+            items.put(new JSONObject().put("path", f.getKey()).put("mode", "100644").put("type", "blob").put("content", f.getValue()));
         if (items.length() == 0) { ready.delete(); throw new IOException(s[0] + ": kono file ashe ni."); }
         status = label + ": commit korchi...";
         String git = REPO + "/git/";
