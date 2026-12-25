@@ -54,6 +54,7 @@ final class Runner {
             + "3) Offer two wordmark fonts: 'Dot' (the current dot-matrix look) and 'Toon' (chunky irregular hand-cut letters like the red 'Aa' in image 'font'). "
             + "Draw the M, E and O of the Toon style yourself with Canvas paths; use no font file. "
             + "Add a choice between Dot and Toon in the Look card of Settings, stored in SharedPreferences, applied immediately.";
+    private static final String HOME13 = "Bring the old video Home back with new text.\n1) MemooApp.kt: the Home tab must show HomeScreen again instead of DashboardScreen (leave DashboardScreen.kt in the project).\n2) HomeScreen keeps its current look and both videos (hero_clip and tg_clip) with their sound buttons. In the hero card replace the two lines 'What’s on your' / 'mind?' with 'Teach your reply style' (normal colour) and 'Make your AI like yourself' (accent colour), sized so both wrap cleanly on a narrow phone.\n3) The 'Open chat' button and the '+' button in the hero card must open the bottom bar 'Chat' tab. Add a parameter such as onOpenChatTab for this. Sending a typed message keeps using onOpenChat as now.\n4) The Telegram card stays as it is; tapping its texts or button must open the Telegram link collect screen (onTelegram).\n5) Remove the TODAY and PENDING tiles from Home.\nChange nothing else. The image 'home13' shows the Home screen being changed.";
     // Title, task, screenshots, files under ui/ (+ marks a new file)
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
@@ -73,7 +74,8 @@ final class Runner {
                     + "+screens/DashboardScreen.kt +screens/ChatTabScreen.kt ~screens/HomeScreen.kt ~components/MemooLogo.kt "
                     + "~app/src/main/java/com/memoo/app/bridge/ChatRunner.kt ~app/src/main/java/com/memoo/app/data/AccountEntity.kt "
                     + "~app/src/main/java/com/memoo/app/data/AccountDao.kt ~app/src/main/java/com/memoo/app/data/ChatSessionDao.kt "
-                    + "~app/src/main/java/com/memoo/app/data/ChatSessionEntity.kt", "edit"}};
+                    + "~app/src/main/java/com/memoo/app/data/ChatSessionEntity.kt", "edit"},
+            {"Old Home + new text", HOME13, "home13", "MemooApp.kt screens/HomeScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
