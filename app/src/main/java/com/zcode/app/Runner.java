@@ -71,6 +71,11 @@ final class Runner {
                     }
                     if (!ok) return;
                     p.edit().putInt("done", p.getInt("done", 0) | 1 << i).commit();
+                    // Stop after every step so the files can be reviewed first
+                    if (p.getInt("done", 0) != (1 << STEPS.length) - 1) {
+                        status = "✓ " + STEPS[i][0] + " shesh. File dekho, tarpor Next chapo.";
+                        return;
+                    }
                 }
                 status = stopping ? "Thamano hoyeche. Start chaple ekhan theke cholbe." : "✓ Sob shesh. Commit: " + BRANCH + " branch";
             } catch (Exception e) {
@@ -94,6 +99,14 @@ final class Runner {
         }
         api(p, REPO + "/merges", new JSONObject().put("base", BRANCH).put("head", "main"));
     }
+
+    static List<String> files(int index) {
+        List<String> paths = new ArrayList<>();
+        for (String f : STEPS[index][3].split(" ")) paths.add(UI + f);
+        return paths;
+    }
+
+    static String code(SharedPreferences p, String path) throws IOException { return api(p, REPO + "/contents/" + path + "?ref=" + BRANCH, null); }
 
     private static boolean step(Context app, SharedPreferences p, int index) throws Exception {
         String[] s = STEPS[index];

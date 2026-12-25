@@ -62,6 +62,7 @@ public class RunActivity extends Activity {
         column.addView(start, p);
         LinearLayout row = new LinearLayout(this);
         row.addView(link("⚙ Key / token", v -> settings()), new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(link("📄 File dekho", v -> review()), new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(link("Chat", v -> startActivity(new Intent(this, ChatActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
         column.addView(row);
         root.addView(column);
@@ -108,10 +109,81 @@ public class RunActivity extends Activity {
         }
         steps.setText(list);
         progress.setProgress(count);
-        status.setText(count + "/" + Runner.STEPS.length + " · " + Runner.status);
+        status.setText(Runner.running ? Runner.status : count + "/" + Runner.STEPS.length + " · " + Runner.status);
         tokens.setText(String.format(Locale.US, "Aj: %,d / %,d token · 6 AM e reset", Budget.used(this), Budget.cap(this)));
-        start.setText(Runner.running ? "■ Stop" : Budget.left(this) < 100000 ? "Force start" : "▶ Start");
+        start.setText(Runner.running ? "■ Stop" : Budget.left(this) < 100000 ? "Force start" : next(done));
     }
+
+    private String next(int done) {
+        if (done == 0) return "▶ Start";
+        for (int i = 0; i < Runner.STEPS.length; i++)
+            if ((done & 1 << i) == 0) return "▶ Next: " + Runner.STEPS[i][0];
+        return "▶ Abar shuru";
+    }
+
+    // Finished steps -> their files -> the code, read from the work branch
+    private void review() {
+        int done = prefs.getInt("done", 0);
+        java.util.List<Integer> ready = new java.util.ArrayList<>();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (int i = 0; i < Runner.STEPS.length; i++)
+            if ((done & 1 << i) != 0) { ready.add(i); names.add(Runner.STEPS[i][0]); }
+        if (ready.isEmpty()) { toast("Ekhono kono step shesh hoyni"); return; }
+        dialog("Kon step dekhba?").setItems(names.toArray(new String[0]), (d, w) -> files(ready.get(w))).show();
+    }
+
+    private void files(int step) {
+        java.util.List<String> paths = Runner.files(step);
+        String[] names = new String[paths.size()];
+        for (int i = 0; i < names.length; i++) names[i] = paths.get(i).substring(paths.get(i).lastIndexOf('/') + 1);
+        dialog(Runner.STEPS[step][0]).setItems(names, (d, w) -> show(paths.get(w), names[w]))
+                .setNeutralButton("Ei step abar banao", (d, w) -> {
+                    if (Runner.running) { toast("Age Stop koro"); return; }
+                    prefs.edit().putInt("done", prefs.getInt("done", 0) & ~(1 << step)).commit();
+                    toast("Next chaple abar banabe, token khoroch hobe");
+                }).setNegativeButton("Close", null).show();
+    }
+
+    private void show(String path, String name) {
+        toast("Loading...");
+        new Thread(() -> {
+            try {
+                String code = Runner.code(prefs, path);
+                ui.post(() -> {
+                    TextView t = text(11, 0xffffffff);
+                    t.setTypeface(android.graphics.Typeface.MONOSPACE);
+                    t.setTextIsSelectable(true);
+                    t.setPadding(dp(12), dp(8), dp(12), dp(8));
+                    // Long files would make one huge view; Save gives the whole file
+                    t.setText(code.length() > 40000 ? code.substring(0, 40000) + "\n\n... baki ta Save kore dekho" : code);
+                    ScrollView scroll = new ScrollView(this);
+                    scroll.addView(t);
+                    dialog(name).setView(scroll).setNegativeButton("Close", null)
+                            .setNeutralButton("Copy", (d, w) -> {
+                                ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(name, code));
+                                toast("Copy hoyeche");
+                            })
+                            .setPositiveButton("Save", (d, w) -> download(name, code)).show();
+                });
+            } catch (Exception e) {
+                ui.post(() -> toast(e.getMessage()));
+            }
+        }).start();
+    }
+
+    private void download(String name, String code) {
+        ContentValues v = new ContentValues();
+        v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+        v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/octet-stream");
+        v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/MEMOO");
+        try (java.io.OutputStream o = getContentResolver().openOutputStream(
+                getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v))) {
+            o.write(code.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            toast("Save hoyeche: Download/MEMOO/" + name);
+        } catch (Exception e) { toast("Save hoyni: " + e.getMessage()); }
+    }
+
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     private AlertDialog.Builder dialog(String title) {
         return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
