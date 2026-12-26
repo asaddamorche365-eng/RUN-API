@@ -61,6 +61,12 @@ final class Runner {
             + "1) Folder card in the Links list: new layout with icon, name, time, status chip, an animated progress bar, pending/done/total counts, Continue, download and delete.\\n"
             + "2) Inside a folder: header, Pending/Done/All tabs with a sliding indicator, and each link card (number, author, post text, link, reply box, Open, Copy, Done).\\n"
             + "Use Theme colours only, add press and list-enter animations, keep every action and function signature, and keep content clear of the bottom nav bar.";
+    private static final String ICONS = "Two things, in the current dark, mint-accent, dot-matrix theme.\\n"
+            + "1) Animated icons: create components/AnimatedIcons.kt with icons drawn on Canvas, each with its own meaningful motion "
+            + "(home, agent robot blinking, chat dots typing, link chaining, history hand turning, settings sliders moving, and the Settings row icons). "
+            + "Use them in the bottom nav bar and in Settings. The selected icon animates continuously; others animate once when tapped or shown.\\n"
+            + "2) Redesign the Workflow screen: a clear node-and-connector flow with pulses travelling between steps, animated step entry and a clear active state. "
+            + "Keep every action and function signature and keep content clear of the bottom nav bar.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -81,7 +87,8 @@ final class Runner {
                     + "~app/src/main/java/com/memoo/app/data/AccountDao.kt ~app/src/main/java/com/memoo/app/data/ChatSessionDao.kt "
                     + "~app/src/main/java/com/memoo/app/data/ChatSessionEntity.kt", "edit"},
             {"Perching bird + animated MEMOO", PERCH, "header bird", "=components/MemooLogo.kt =components/BirdArt.kt =components/BirdFlight.kt screens/HomeScreen.kt", "edit"},
-            {"Folder card + folder design", FOLDER, "folders folderitem", "=screens/FolderScreen.kt ~screens/LinksScreen.kt", "edit"}};
+            {"Folder card + folder design", FOLDER, "folders folderitem", "=screens/FolderScreen.kt ~screens/LinksScreen.kt", "edit"},
+            {"Animated icons + Workflow", ICONS, "", "+components/AnimatedIcons.kt MemooApp.kt components/GlassNavBar.kt screens/SettingsScreen.kt =screens/WorkflowScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
