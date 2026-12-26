@@ -73,6 +73,13 @@ final class Runner {
             + "It must feel calm, premium and intentional, never flashy, cheap or gaudy: one focal effect per screen, the existing mint and dark palette, lots of breathing room.\\n"
             + "Put the reusable pieces in a new file components/Decor.kt and use them in the bottom nav bar, Home, History and Agent screens, including empty states. "
             + "Change only decoration; keep every feature. Keep animations cheap (Canvas, few infinite transitions).";
+    private static final String PAGES = "Give these newer screens a proper, creative and aesthetic new design in the current dark, mint-accent theme. Calm and premium, not flashy; "
+            + "no dotted connector lines. Reuse components/Decor.kt where it fits.\\n"
+            + "1) LoginScreen.kt, the 'Continue with Google' page: a memorable hero with the MEMOO identity, a clear Google button, the second account button, loading and error states.\\n"
+            + "2) AccountLoginScreen.kt, the account create/login page: a clean header with provider and connection status around the web page, clear 'Pin this chat' and 'I'm logged in' actions.\\n"
+            + "3) The profile section (ProfilePanel in SettingsScreen.kt): a real profile card with avatar, email, version and account actions.\\n"
+            + "4) TgAutoScreen.kt, the Telegram tab: header, Telegram login card, session cards, time and timezone pickers, group picker dialog and last runs.\\n"
+            + "Change only the UI. Keep all sign-in, session detection, scheduling and sending logic and all function signatures exactly as they are.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -95,7 +102,8 @@ final class Runner {
             {"Perching bird + animated MEMOO", PERCH, "header bird", "=components/MemooLogo.kt =components/BirdArt.kt =components/BirdFlight.kt screens/HomeScreen.kt", "edit"},
             {"Folder card + folder design", FOLDER, "folders folderitem", "=screens/FolderScreen.kt ~screens/LinksScreen.kt", "edit"},
             {"Animated icons + Workflow", ICONS, "", "+components/AnimatedIcons.kt MemooApp.kt components/GlassNavBar.kt screens/SettingsScreen.kt =screens/WorkflowScreen.kt", "edit"},
-            {"Lines out, aesthetic effects in", DECOR, "lines", "+components/Decor.kt components/GlassNavBar.kt screens/DashboardScreen.kt screens/HistoryScreen.kt screens/AgentScreen.kt", "edit"}};
+            {"Lines out, aesthetic effects in", DECOR, "lines", "+components/Decor.kt components/GlassNavBar.kt screens/DashboardScreen.kt screens/HistoryScreen.kt screens/AgentScreen.kt", "edit"},
+            {"Login, Profile, Telegram design", PAGES, "", "=screens/LoginScreen.kt =screens/AccountLoginScreen.kt =screens/TgAutoScreen.kt screens/SettingsScreen.kt ~components/Decor.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
