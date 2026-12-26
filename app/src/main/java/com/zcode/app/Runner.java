@@ -66,7 +66,7 @@ final class Runner {
             + "(home, agent robot blinking, chat dots typing, link chaining, history hand turning, settings sliders moving, and the Settings row icons). "
             + "Use them in the bottom nav bar and in Settings. The selected icon animates continuously; others animate once when tapped or shown.\\n"
             + "2) Redesign the Workflow screen: a clear node-and-connector flow with pulses travelling between steps, animated step entry and a clear active state. "
-            + "Keep every action and function signature and keep content clear of the bottom nav bar.";
+            + "Keep every action and function signature and keep content clear of the bottom nav bar.\nReturn WorkflowScreen.kt as a complete ```kotlin file, never as edit blocks.";
     private static final String DECOR = "The app uses far too many thin dotted lines, dashed tracks and connector dots as decoration (circled in red in image 'lines'). "
             + "Remove them and replace them with something genuinely creative and aesthetic. You choose the idea: for example soft aurora light, layered frosted glass, "
             + "a slowly morphing liquid shape behind a focal icon, drifting particles with depth, gentle light sweeps across a surface. "
