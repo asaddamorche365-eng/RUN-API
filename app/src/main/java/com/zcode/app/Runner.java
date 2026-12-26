@@ -56,6 +56,11 @@ final class Runner {
             + "Add a choice between Dot and Toon in the Look card of Settings, stored in SharedPreferences, applied immediately.";
     private static final String PERCH = "Animate the MEMOO header logo as one scene with the bird.\n1) The MEMOO wordmark must be drawn in the same ASCII-glyph art style as the bird, and be alive: glyphs shimmer and the letters move gently. Keep it clearly readable.\n2) The bird stays at one spot instead of crossing the screen: it flies around in small loops and turns above the wordmark, then lands and sits on top of the letters. While sitting it looks around, turns to face the other way, ruffles its feathers, and after a while takes off, circles and lands again. Flap, landing and take-off must look like a real bird.\n3) The wordmark reacts to the bird: the letter it lands on dips and springs back with a small ripple through the other letters, and glyphs near the wings stir while it flies.\nKeep the public signatures of MemooLogo and MemooIntro, both wordmark choices in Settings working, reduced motion (a still bird sitting on the word) and cheap drawing. \nIn HomeScreen.kt change only the header height if the bird needs room, so nothing is clipped and the mute button stays.";
     // Title, task, screenshots, files under ui/ (+ marks a new file)
+    private static final String FOLDER = "Redesign the folder card and everything inside a folder, matching the app's current dark, mint-accent, dot-matrix theme "
+            + "(these still use the old purple style, see images 'folders' and 'folderitem').\\n"
+            + "1) Folder card in the Links list: new layout with icon, name, time, status chip, an animated progress bar, pending/done/total counts, Continue, download and delete.\\n"
+            + "2) Inside a folder: header, Pending/Done/All tabs with a sliding indicator, and each link card (number, author, post text, link, reply box, Open, Copy, Done).\\n"
+            + "Use Theme colours only, add press and list-enter animations, keep every action and function signature, and keep content clear of the bottom nav bar.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -75,7 +80,8 @@ final class Runner {
                     + "~app/src/main/java/com/memoo/app/bridge/ChatRunner.kt ~app/src/main/java/com/memoo/app/data/AccountEntity.kt "
                     + "~app/src/main/java/com/memoo/app/data/AccountDao.kt ~app/src/main/java/com/memoo/app/data/ChatSessionDao.kt "
                     + "~app/src/main/java/com/memoo/app/data/ChatSessionEntity.kt", "edit"},
-            {"Perching bird + animated MEMOO", PERCH, "header bird", "=components/MemooLogo.kt =components/BirdArt.kt =components/BirdFlight.kt screens/HomeScreen.kt", "edit"}};
+            {"Perching bird + animated MEMOO", PERCH, "header bird", "=components/MemooLogo.kt =components/BirdArt.kt =components/BirdFlight.kt screens/HomeScreen.kt", "edit"},
+            {"Folder card + folder design", FOLDER, "folders folderitem", "=screens/FolderScreen.kt ~screens/LinksScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
