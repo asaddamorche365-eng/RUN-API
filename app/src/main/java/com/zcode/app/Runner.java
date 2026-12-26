@@ -198,6 +198,11 @@ final class Runner {
         StringBuilder text = new StringBuilder((edit ? EDIT_PROMPT : PROMPT) + s[1] + "\n\n");
         for (String path : marked(index, "="))
             text.append("You may return this file complete instead of as edits: ").append(path).append('\n');
+        // Files whose edits did not apply last time are asked for complete
+        File retry = new File(app.getFilesDir(), "whole_" + index + ".txt");
+        if (retry.exists())
+            for (String path : new String(all(new FileInputStream(retry)), StandardCharsets.UTF_8).split("\n"))
+                text.append("Return this file COMPLETE in a ```kotlin block, do not use edit blocks for it: ").append(path).append('\n');
         for (String path : all) {
             String code;
             try { code = code(p, path); }
@@ -221,7 +226,7 @@ final class Runner {
         // partial: reply that was cut off. ready: full reply that is not committed yet
         File partial = new File(app.getFilesDir(), "partial_" + index + ".txt");
         File ready = new File(app.getFilesDir(), "ready_" + index + ".txt");
-        if (ready.exists()) return commit(p, index, label, paths, old, new String(all(new FileInputStream(ready)), StandardCharsets.UTF_8), ready);
+        if (ready.exists()) return commit(app, p, index, label, paths, old, new String(all(new FileInputStream(ready)), StandardCharsets.UTF_8), ready);
         String prior = partial.exists() ? new String(all(new FileInputStream(partial)), StandardCharsets.UTF_8) : "";
         prior = prior.substring(0, prior.lastIndexOf('\n') + 1);
         save(partial, prior, false);
@@ -282,17 +287,19 @@ final class Runner {
         if (stopping) return false;
         if (!finish.equals("stop")) throw new IOException(s[0] + ": reply puro ashe ni. Start chaple baki ta likhbe.");
         if (!partial.renameTo(ready)) throw new IOException("Reply save hoyni");
-        return commit(p, index, label, paths, old, answer.toString(), ready);
+        return commit(app, p, index, label, paths, old, answer.toString(), ready);
     }
 
     private static void save(File f, String text, boolean append) throws IOException {
         try (OutputStream o = new FileOutputStream(f, append)) { o.write(text.getBytes(StandardCharsets.UTF_8)); }
     }
 
-    private static boolean commit(SharedPreferences p, int index, String label, List<String> paths, Map<String, String> old,
+    private static boolean commit(Context app, SharedPreferences p, int index, String label, List<String> paths, Map<String, String> old,
                                   String answer, File ready) throws Exception {
         String[] s = STEPS[index];
-        List<String> whole = marked(index, "=");
+        List<String> whole = new ArrayList<>(marked(index, "="));
+        File retry = new File(app.getFilesDir(), "whole_" + index + ".txt");
+        if (retry.exists()) whole.addAll(Arrays.asList(new String(all(new FileInputStream(retry)), StandardCharsets.UTF_8).split("\n")));
 
         JSONArray items = new JSONArray();
         Matcher m = Pattern.compile("(?ms)^(`{3,})(\\w*)[ \\t]+(\\S+)[ \\t]*\\n(.*?)^\\1[ \\t]*$").matcher(answer);
@@ -304,12 +311,13 @@ final class Runner {
             if (s.length > 4 && m.group(2).equals("edit")) {
                 Matcher e = Pattern.compile("(?ms)^<<<<<<< ?\\w*\\n(.*?)^=======\\n(.*?)^>>>>>>> ?\\w*$\\n?").matcher(code);
                 while (e.find()) {
-                    int at = now == null ? -1 : now.indexOf(e.group(1));
-                    if (at < 0 || now.indexOf(e.group(1), at + 1) >= 0) {
+                    int[] at = find(now, e.group(1));
+                    if (at == null) {
                         ready.delete();
+                        save(retry, path + "\n", true);
                         throw new IOException(s[0] + ": " + path.substring(path.lastIndexOf('/') + 1) + " er edit mile ni, commit hoyni. Start chaple abar.");
                     }
-                    now = now.substring(0, at) + e.group(2) + now.substring(at + e.group(1).length());
+                    now = now.substring(0, at[0]) + e.group(2) + now.substring(at[1]);
                     changed.put(path, now);
                 }
             } else {
@@ -334,7 +342,24 @@ final class Runner {
         write(c, new JSONObject().put("sha", commit).toString());
         open(c).close();
         ready.delete();
+        retry.delete();
         return true;
+    }
+
+    // Where the old lines occur exactly once, ignoring indentation and trailing spaces. {start, end} or null
+    private static int[] find(String text, String old) {
+        if (text == null) return null;
+        String[] have = text.split("(?<=\n)"), want = old.split("(?<=\n)");
+        int[] found = null;
+        int offset = 0;
+        for (int i = 0; i + want.length <= have.length; offset += have[i++].length()) {
+            int j = 0, length = 0;
+            while (j < want.length && have[i + j].trim().equals(want[j].trim())) length += have[i + j++].length();
+            if (j < want.length) continue;
+            if (found != null) return null;
+            found = new int[]{offset, offset + length};
+        }
+        return found;
     }
 
     private static HttpURLConnection github(SharedPreferences p, String path) throws IOException {
