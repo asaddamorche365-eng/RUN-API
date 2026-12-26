@@ -80,6 +80,12 @@ final class Runner {
             + "3) The profile section (ProfilePanel in SettingsScreen.kt): a real profile card with avatar, email, version and account actions.\\n"
             + "4) TgAutoScreen.kt, the Telegram tab: header, Telegram login card, session cards, time and timezone pickers, group picker dialog and last runs.\\n"
             + "Change only the UI. Keep all sign-in, session detection, scheduling and sending logic and all function signatures exactly as they are.";
+    private static final String SIGNIN = "Redesign the first page of the signup flow (image 'create' shows it now: it looks plain and empty) and add a login page; today there is only 'create account'.\\n"
+            + "1) Make a new, creative but calm design for OnboardingScreen in the current dark, mint-accent theme, with a real hero, good use of the whole height and smooth step transitions.\\n"
+            + "2) Add a clear switch between 'Create account' and 'Log in'. Create keeps the present flow: Gmail, code, X and Telegram username. "
+            + "Log in is Gmail then code, using the same AccountApi.sendCode and verify. The server cannot return an old profile, so AccountStore must keep a saved copy of each account by email "
+            + "when it is cleared, and log in restores it with the new token. If this phone has no saved copy, say so and continue with the X and Telegram step once.\\n"
+            + "Keep the server calls and the rest of the app working. The Google page comes after this flow and stays as it is.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -103,7 +109,8 @@ final class Runner {
             {"Folder card + folder design", FOLDER, "folders folderitem", "=screens/FolderScreen.kt ~screens/LinksScreen.kt", "edit"},
             {"Animated icons + Workflow", ICONS, "", "+components/AnimatedIcons.kt MemooApp.kt components/GlassNavBar.kt screens/SettingsScreen.kt =screens/WorkflowScreen.kt", "edit"},
             {"Lines out, aesthetic effects in", DECOR, "lines", "+components/Decor.kt components/GlassNavBar.kt screens/DashboardScreen.kt screens/HistoryScreen.kt screens/AgentScreen.kt", "edit"},
-            {"Login, Profile, Telegram design", PAGES, "", "=screens/LoginScreen.kt =screens/AccountLoginScreen.kt =screens/TgAutoScreen.kt screens/SettingsScreen.kt ~components/Decor.kt", "edit"}};
+            {"Login, Profile, Telegram design", PAGES, "", "=screens/LoginScreen.kt =screens/AccountLoginScreen.kt =screens/TgAutoScreen.kt screens/SettingsScreen.kt ~components/Decor.kt", "edit"},
+            {"Create + Login page", SIGNIN, "create", "=screens/OnboardingScreen.kt =app/src/main/java/com/memoo/app/account/Account.kt ~components/Decor.kt ~screens/LoginScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
