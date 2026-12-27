@@ -97,7 +97,11 @@ final class Runner {
             + "Clear it after a successful manual Send. For scheduled sends the server now does this: add \"clearSent\": true to the body of the schedule sync request, "
             + "and for every item in the response with \"sent\": true set that local item's text to empty and save, before anything is sent to the server again. "
             + "Do not clear text the user typed after that sync request left. Show a short 'Sent, add the next link' hint on an empty enabled session.\\n"
-            + "3) New, clean design of the session card and time picker with smooth animation.";
+            + "3) New, clean design of the session card and time picker with smooth animation.\\n"
+            + "4) One card per group, following the hand drawing 'groupsketch'. Today every session is its own card, which is cluttered. Group sessions that have the same chat and topicId: "
+            + "the group name (and topic) once at the top, then each session as a compact block inside the same card (session name and switch, then the message/link field with the time beside it, "
+            + "Send and Delete), and one '+ Add more session for this group' at the bottom that appends Session 2, 3 and so on to that card. "
+            + "This is only how they are shown: keep the stored item list, ids and sync format as they are. Adding another group still makes a new card.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -125,7 +129,7 @@ final class Runner {
             {"Create + Login page", SIGNIN, "create", "=screens/OnboardingScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~components/Decor.kt ~screens/LoginScreen.kt", "edit"},
             {"Profile + Random design", PROFILE, "profile random", "=screens/ProfileScreen.kt =screens/RandomScreen.kt =screens/PlanScreen.kt ~components/Decor.kt", "edit"},
             {"Animated header elements", ORB, "orb", "=components/Decor.kt screens/AgentScreen.kt screens/HistoryScreen.kt", "edit"},
-            {"Telegram time + clear after send", TGTIME, "sessions", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"}};
+            {"Telegram: one card per group, time, clear", TGTIME, "sessions groupsketch", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
