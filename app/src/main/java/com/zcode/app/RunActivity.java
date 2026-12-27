@@ -105,6 +105,7 @@ public class RunActivity extends Activity {
         for (int i = 0; i < Runner.STEPS.length; i++) {
             boolean ok = (done & 1 << i) != 0;
             if (ok) count++;
+            if (ok && i < Runner.STEPS.length - 6) continue;
             list.append(ok ? "● " : "○ ").append(Runner.STEPS[i][0]).append(i < Runner.STEPS.length - 1 ? "\n" : "");
         }
         steps.setText(list);

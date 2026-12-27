@@ -85,6 +85,19 @@ final class Runner {
             + "2) Add a clear switch between 'Create account' and 'Log in'. Create keeps the present flow: Gmail, code, X and Telegram username. "
             + "Log in is Gmail then code, using the same AccountApi.sendCode and verify. The server now keeps accounts: AccountApi.verify restores a saved one by itself and the signup screen closes on its own. If there is no saved account, continue with the X and Telegram step. Do not change Account.kt or add local copies.\\n"
             + "Keep the server calls and the rest of the app working. The Google page comes after this flow and stays as it is.";
+    private static final String PROFILE = "Give the Profile tab (image 'profile') and the Random Activity tab (image 'random') a completely new, creative, calm design in the dark mint theme. "
+            + "Profile: a rich identity card, stats that count up, access date and credit as a clear plan panel, plan packages as proper cards with one highlighted. "
+            + "Random: a better website input and site tiles with life and depth. No dotted line decoration. Change only the UI and keep every action.";
+    private static final String ORB = "In image 'orb' the circled element (a soft morphing blob with a sparkle icon in the Agent header) is liked, but it should feel alive. "
+            + "Make it properly animated (slow morph, gentle glow, sparkles that twinkle) and create matching animated header elements for the History screen and other empty states, "
+            + "each with its own icon and motion. Reuse components/Decor.kt. Keep animations cheap and change only decoration.";
+    private static final String TGTIME = "Redesign the Telegram Sessions section (image 'sessions') and add these, keeping all other logic:\\n"
+            + "1) Time: a 12h / 24h switch (remembered in SharedPreferences) and AM / PM when 12h is chosen, next to the BD / UTC choice. Stored item time stays 24h \"HH:mm\".\\n"
+            + "2) After a message is sent, only the 'Message or link' field becomes empty; group, time, name and schedule switch stay. "
+            + "Clear it after a successful manual Send. For scheduled sends the server now does this: add \"clearSent\": true to the body of the schedule sync request, "
+            + "and for every item in the response with \"sent\": true set that local item's text to empty and save, before anything is sent to the server again. "
+            + "Do not clear text the user typed after that sync request left. Show a short 'Sent, add the next link' hint on an empty enabled session.\\n"
+            + "3) New, clean design of the session card and time picker with smooth animation.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -109,7 +122,10 @@ final class Runner {
             {"Animated icons + Workflow", ICONS, "", "+components/AnimatedIcons.kt MemooApp.kt components/GlassNavBar.kt screens/SettingsScreen.kt =screens/WorkflowScreen.kt", "edit"},
             {"Lines out, aesthetic effects in", DECOR, "lines", "+components/Decor.kt components/GlassNavBar.kt screens/DashboardScreen.kt screens/HistoryScreen.kt screens/AgentScreen.kt", "edit"},
             {"Login, Profile, Telegram design", PAGES, "", "=screens/LoginScreen.kt =screens/AccountLoginScreen.kt =screens/TgAutoScreen.kt screens/SettingsScreen.kt ~components/Decor.kt", "edit"},
-            {"Create + Login page", SIGNIN, "create", "=screens/OnboardingScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~components/Decor.kt ~screens/LoginScreen.kt", "edit"}};
+            {"Create + Login page", SIGNIN, "create", "=screens/OnboardingScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~components/Decor.kt ~screens/LoginScreen.kt", "edit"},
+            {"Profile + Random design", PROFILE, "profile random", "=screens/ProfileScreen.kt =screens/RandomScreen.kt =screens/PlanScreen.kt ~components/Decor.kt", "edit"},
+            {"Animated header elements", ORB, "orb", "=components/Decor.kt screens/AgentScreen.kt screens/HistoryScreen.kt", "edit"},
+            {"Telegram time + clear after send", TGTIME, "sessions", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
