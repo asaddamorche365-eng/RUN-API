@@ -111,6 +111,12 @@ final class Runner {
             + "(also from x.com/NAME/status links), most frequent first, skipping the user's own handle and x, i, home, intent, search, hashtag, share, status, twitter. "
             + "If there is none, take the first CamelCase word as the name. For a name shown from a handle or CamelCase, drop @, keep the part before _ or -, and for two-part CamelCase keep the first part. "
             + "Show nothing when nothing is found.";
+    private static final String APICHAT = "The app has a new API chat with a built-in Agent (ApiChatScreen.kt, ApiSettingsDialog.kt). Give them a proper, creative and calm new design in the dark mint theme, "
+            + "animated, with no dotted line decoration. Keep every action: the API / chats switch, providers, model and key settings, conversations, memory, token counter, txt attach, Agent on/off, agent questions and status.\\n"
+            + "1) Create components/ChatAvatar.kt: two original animated characters drawn on Canvas, one for the API assistant and one for the Agent, that clearly differ. "
+            + "Each idles (blink, float), looks busy while a reply is being written or the agent is working, and settles when done.\\n"
+            + "2) Show the avatar beside that side's messages, in the header and in the empty state.\\n"
+            + "3) Chat bubbles, typing indicator, message entry, the input bar, the Agent switch, the agent status and question panel, and the settings, chats, memory and usage dialogs all get smooth motion.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -139,7 +145,8 @@ final class Runner {
             {"Profile + Random design", PROFILE, "profile random", "=screens/ProfileScreen.kt =screens/RandomScreen.kt =screens/PlanScreen.kt ~components/Decor.kt", "edit"},
             {"Animated header elements", ORB, "orb", "=components/Decor.kt screens/AgentScreen.kt screens/HistoryScreen.kt", "edit"},
             {"Telegram: one card per group, time, clear", TGTIME, "sessions groupsketch", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"},
-            {"History new design + project", HISTORY, "history2", "=screens/HistoryScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~app/src/main/java/com/memoo/app/data/HistoryEntities.kt ~screens/ProfileScreen.kt", "edit"}};
+            {"History new design + project", HISTORY, "history2", "=screens/HistoryScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~app/src/main/java/com/memoo/app/data/HistoryEntities.kt ~screens/ProfileScreen.kt", "edit"},
+            {"API + Agent chat design, avatars", APICHAT, "", "+components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt ~app/src/main/java/com/memoo/app/api/ApiAgent.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
