@@ -117,6 +117,13 @@ final class Runner {
             + "Each idles (blink, float), looks busy while a reply is being written or the agent is working, and settles when done.\\n"
             + "2) Show the avatar beside that side's messages, in the header and in the empty state.\\n"
             + "3) Chat bubbles, typing indicator, message entry, the input bar, the Agent switch, the agent status and question panel, and the settings, chats, memory and usage dialogs all get smooth motion.";
+    private static final String COMPACT = "Make the API chat small and simple.\\n"
+            + "1) Keys & models dialog (image 'keys'): restyle it like the Add provider dialog (image 'addprovider'): compact rows with a small provider icon, name, status and chevron. Drop the large info card; keep the key-storage note as one small line.\\n"
+            + "2) API chat header (image 'apichat') wastes space. Make it one slim bar like the Web chat header: small avatar, provider and model, then New, Chats, token count and Memory as small actions. Keep the input area compact too, so messages get most of the screen.\\n"
+            + "3) The Agent avatar becomes an ORIGINAL anime girl drawn on Canvas in ChatAvatar.kt. Images 'style1' to 'style4' show only the art style wanted: dithered or ASCII shading, two or three flat tones, fine line art, in mint and dark. "
+            + "Do not copy any character, face, outfit or composition from them or from any existing series. Invent her: a short asymmetric bob, a small headset with one antenna, a high collar. "
+            + "She blinks and her hair drifts when idle, looks focused while working, smiles when done, and stays readable at avatar size. The API avatar stays as it is.\\n"
+            + "Change only the UI and keep every action.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -146,7 +153,8 @@ final class Runner {
             {"Animated header elements", ORB, "orb", "=components/Decor.kt screens/AgentScreen.kt screens/HistoryScreen.kt", "edit"},
             {"Telegram: one card per group, time, clear", TGTIME, "sessions groupsketch", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"},
             {"History new design + project", HISTORY, "history2", "=screens/HistoryScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~app/src/main/java/com/memoo/app/data/HistoryEntities.kt ~screens/ProfileScreen.kt", "edit"},
-            {"API + Agent chat design, avatars", APICHAT, "", "+components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt ~app/src/main/java/com/memoo/app/api/ApiAgent.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"}};
+            {"API + Agent chat design, avatars", APICHAT, "", "+components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt ~app/src/main/java/com/memoo/app/api/ApiAgent.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"},
+            {"Compact API chat, anime Agent", COMPACT, "addprovider keys apichat style1 style2 style3 style4", "=components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
