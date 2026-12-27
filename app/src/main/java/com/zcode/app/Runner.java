@@ -102,6 +102,15 @@ final class Runner {
             + "the group name (and topic) once at the top, then each session as a compact block inside the same card (session name and switch, then the message/link field with the time beside it, "
             + "Send and Delete), and one '+ Add more session for this group' at the bottom that appends Session 2, 3 and so on to that card. "
             + "This is only how they are shown: keep the stored item list, ids and sync format as they are. Adding another group still makes a new card.";
+    private static final String HISTORY = "Redesign the History tab (image 'history2' shows it now) in the dark mint theme, calm and clean, no dotted line decoration. Keep every action and filter.\\n"
+            + "1) Today replies and Total replies take too much room: show both side by side inside one small, thin, flat box.\\n"
+            + "2) Under it, one row: the signed-in user's X avatar and name (AccountStore.account x) on the left and the Connections button on the right.\\n"
+            + "3) Each history item looks like a reply thread on X: the original post first (author avatar letter, @author, post text cut to 2 lines, never the full post), "
+            + "a thin thread connector down to the user's reply with their own avatar, name, handle and time. Keep open / copy / delete actions as small icons.\\n"
+            + "4) Show a small 'project' chip on the post, detected from postText like this: up to 3 names, first every $TICKER (\\\\$[A-Za-z][A-Za-z0-9]{1,14}), then @handles in the text "
+            + "(also from x.com/NAME/status links), most frequent first, skipping the user's own handle and x, i, home, intent, search, hashtag, share, status, twitter. "
+            + "If there is none, take the first CamelCase word as the name. For a name shown from a handle or CamelCase, drop @, keep the part before _ or -, and for two-part CamelCase keep the first part. "
+            + "Show nothing when nothing is found.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -129,7 +138,8 @@ final class Runner {
             {"Create + Login page", SIGNIN, "create", "=screens/OnboardingScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~components/Decor.kt ~screens/LoginScreen.kt", "edit"},
             {"Profile + Random design", PROFILE, "profile random", "=screens/ProfileScreen.kt =screens/RandomScreen.kt =screens/PlanScreen.kt ~components/Decor.kt", "edit"},
             {"Animated header elements", ORB, "orb", "=components/Decor.kt screens/AgentScreen.kt screens/HistoryScreen.kt", "edit"},
-            {"Telegram: one card per group, time, clear", TGTIME, "sessions groupsketch", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"}};
+            {"Telegram: one card per group, time, clear", TGTIME, "sessions groupsketch", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"},
+            {"History new design + project", HISTORY, "history2", "=screens/HistoryScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~app/src/main/java/com/memoo/app/data/HistoryEntities.kt ~screens/ProfileScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
