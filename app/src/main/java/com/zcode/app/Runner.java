@@ -124,6 +124,16 @@ final class Runner {
             + "Do not copy any character, face, outfit or composition from them or from any existing series. Invent her: a short asymmetric bob, a small headset with one antenna, a high collar. "
             + "She blinks and her hair drifts when idle, looks focused while working, smiles when done, and stays readable at avatar size. The API avatar stays as it is.\\n"
             + "Change only the UI and keep every action.";
+    private static final String MIMI = "Make the API chat feel like a companion app, calm and tasteful. All characters are ORIGINAL, drawn by you on Canvas; images 'style1' and 'style4' show only the drawing style (flat tones, dither, fine lines). Copy no existing character.\\n"
+            + "1) The Agent is now MIMI: an ordinary, friendly anime girl, 18, with normal hair and casual clothes, with no headset, antenna or robot parts. Show the name MIMI where the UI said Agent.\\n"
+            + "2) Tapping MIMI's avatar opens a small popup: Name MIMI, Age 18, Role: your work partner, Personality: cheerful, calm, careful, Likes: tidy lists, rain, strawberry milk, "
+            + "Good at: collecting links, preparing replies, sending files, Birthday: 14 March.\\n"
+            + "3) Replace the robot avatar of each provider (ChatGPT, Claude, Gemini, Grok) with its own original anime character, clearly different in hair and colour, also in the provider menu.\\n"
+            + "4) Use clearly different, readable colours for the user's bubbles, each provider's replies and MIMI's replies.\\n"
+            + "5) The bottom area circled in image 'mimibar' (Agent switch plus input) is too tall: make it compact, one slim row for the switch and status and a slim input.\\n"
+            + "6) The empty chat (image 'mimiempty') gets a new design: MIMI standing as a tall animated figure in the background (breathing, hair drifting, blinking), with the text 'Get your work done with MIMI' "
+            + "and under it 'Ask anything, attach a file, or let the Agent work for you'. Keep the text readable over her.\\n"
+            + "Put the drawings and popup in components. Change only the UI and keep every action.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -154,7 +164,8 @@ final class Runner {
             {"Telegram: one card per group, time, clear", TGTIME, "sessions groupsketch", "=screens/TgAutoScreen.kt ~components/Decor.kt", "edit"},
             {"History new design + project", HISTORY, "history2", "=screens/HistoryScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~app/src/main/java/com/memoo/app/data/HistoryEntities.kt ~screens/ProfileScreen.kt", "edit"},
             {"API + Agent chat design, avatars", APICHAT, "", "+components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt ~app/src/main/java/com/memoo/app/api/ApiAgent.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"},
-            {"Compact API chat, anime Agent", COMPACT, "addprovider keys apichat style1 style2 style3 style4", "=components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt", "edit"}};
+            {"Compact API chat, anime Agent", COMPACT, "addprovider keys apichat style1 style2 style3 style4", "=components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt", "edit"},
+            {"MIMI, anime avatars, new chat page", MIMI, "mimibar mimiempty style1 style4", "+components/Mimi.kt =components/ChatAvatar.kt =screens/ApiChatScreen.kt screens/ApiSettingsDialog.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
