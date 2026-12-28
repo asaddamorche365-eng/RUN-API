@@ -134,6 +134,15 @@ final class Runner {
             + "6) The empty chat (image 'mimiempty') gets a new design: MIMI standing as a tall animated figure in the background (breathing, hair drifting, blinking), with the text 'Get your work done with MIMI' "
             + "and under it 'Ask anything, attach a file, or let the Agent work for you'. Keep the text readable over her.\\n"
             + "Put the drawings and popup in components. Change only the UI and keep every action.";
+    private static final String MIMI2 = "The current MIMI drawing is too plain and stiff. Redesign her as a lively two-tone line-art anime girl with real movement. She is an ORIGINAL character: copy no existing character, poster or artwork.\\n"
+            + "1) Style: fine mint line art and one flat mint fill on the dark background, like a screen-print poster. Part of her trailing hair and back dissolves into small drifting ASCII characters.\\n"
+            + "2) Design: three-quarter view, a long high side ponytail and loose strands streaming in the wind, a wide cheeky grin, an oversized open jacket that flutters, and a sheathed katana at her hip.\\n"
+            + "3) Animation: hair and jacket wave continuously in layers, ASCII pieces float away and reform, she blinks, sometimes winks, and the sword charm swings. Smooth curves, not stiff shapes.\\n"
+            + "4) Empty API chat: she stands large on the right; the headline and subline sit on the left with a few small dots under them, fully readable.\\n"
+            + "5) Use the same character for the small avatar and popup.\\n"
+            + "6) Personality: MIMI is funny, a bit crazy and full of energy. Give her status lines, result messages and chat answers (when Agent is on) that voice, in short Banglish, while numbers, links and facts stay exact. "
+            + "Never apply her voice to the X replies she writes for the user; those follow the user's own style. Update the popup info to match.\\n"
+            + "Keep every action. Leave the provider avatars as they are.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -165,7 +174,8 @@ final class Runner {
             {"History new design + project", HISTORY, "history2", "=screens/HistoryScreen.kt ~app/src/main/java/com/memoo/app/account/Account.kt ~app/src/main/java/com/memoo/app/data/HistoryEntities.kt ~screens/ProfileScreen.kt", "edit"},
             {"API + Agent chat design, avatars", APICHAT, "", "+components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt ~app/src/main/java/com/memoo/app/api/ApiAgent.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"},
             {"Compact API chat, anime Agent", COMPACT, "addprovider keys apichat style1 style2 style3 style4", "=components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt", "edit"},
-            {"MIMI, anime avatars, new chat page", MIMI, "mimibar mimiempty style1 style4", "+components/Mimi.kt =components/ChatAvatar.kt =screens/ApiChatScreen.kt screens/ApiSettingsDialog.kt", "edit"}};
+            {"MIMI, anime avatars, new chat page", MIMI, "mimibar mimiempty style1 style4", "+components/Mimi.kt =components/ChatAvatar.kt =screens/ApiChatScreen.kt screens/ApiSettingsDialog.kt", "edit"},
+            {"MIMI: lively redesign + fun personality", MIMI2, "", "=components/Mimi.kt =components/ChatAvatar.kt screens/ApiChatScreen.kt app/src/main/java/com/memoo/app/api/ApiAgent.kt app/src/main/java/com/memoo/app/api/ApiChat.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
