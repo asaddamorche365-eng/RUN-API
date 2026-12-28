@@ -143,6 +143,15 @@ final class Runner {
             + "6) Personality: MIMI is funny, a bit crazy and full of energy. Give her status lines, result messages and chat answers (when Agent is on) that voice, in short Banglish, while numbers, links and facts stay exact. "
             + "Never apply her voice to the X replies she writes for the user; those follow the user's own style. Update the popup info to match.\\n"
             + "Keep every action. Leave the provider avatars as they are.";
+    private static final String HOME = "The Home screen looks good: keep its style, videos and animations, and only change what is listed.\\n"
+            + "1) Hero card: remove the 'Ask anything' box and the account picker (circled in image 'homebox'). Text, exactly: 'Teach your AI your style.' then 'Get work done faster with MIMI.' "
+            + "and one button 'Start now · Open chat' that does what Open chat does now.\\n"
+            + "2) Telegram card: keep its text and add under it 'Or just ask MIMI. She collects the links and writes your replies.' Two buttons: 'Open Telegram' and 'Open chat'. "
+            + "This 'Open chat' opens the API chat where the Agent works: call ApiStore.setApiMode(context, true), then onOpenChatTab().\\n"
+            + "3) Remove the Links, Agent and History buttons (circled in image 'homebuttons').\\n"
+            + "4) Add a third video card in the same style using R.raw.browse_clip (the file already exists), with its own mute button: title 'Browse anything on MEMOO', "
+            + "small line 'X or any website, with ads blocked.', and a button 'Start browsing' that opens the Random tab. Add that callback to HomeScreen and wire it in MemooApp.kt.\\n"
+            + "Keep every other feature working.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -175,7 +184,8 @@ final class Runner {
             {"API + Agent chat design, avatars", APICHAT, "", "+components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt ~app/src/main/java/com/memoo/app/api/ApiAgent.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"},
             {"Compact API chat, anime Agent", COMPACT, "addprovider keys apichat style1 style2 style3 style4", "=components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt", "edit"},
             {"MIMI, anime avatars, new chat page", MIMI, "mimibar mimiempty style1 style4", "+components/Mimi.kt =components/ChatAvatar.kt =screens/ApiChatScreen.kt screens/ApiSettingsDialog.kt", "edit"},
-            {"MIMI: lively redesign + fun personality", MIMI2, "", "=components/Mimi.kt =components/ChatAvatar.kt screens/ApiChatScreen.kt app/src/main/java/com/memoo/app/api/ApiAgent.kt app/src/main/java/com/memoo/app/api/ApiChat.kt", "edit"}};
+            {"MIMI: lively redesign + fun personality", MIMI2, "", "=components/Mimi.kt =components/ChatAvatar.kt screens/ApiChatScreen.kt app/src/main/java/com/memoo/app/api/ApiAgent.kt app/src/main/java/com/memoo/app/api/ApiChat.kt", "edit"},
+            {"Home: new text, buttons, Browse video card", HOME, "homebox homebuttons", "screens/HomeScreen.kt MemooApp.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
@@ -287,7 +297,7 @@ final class Runner {
             String code;
             try { code = code(p, path); }
             catch (IOException e) {
-                if (String.valueOf(e.getMessage()).startsWith("404") && fresh.contains(path)) continue;
+                if (String.valueOf(e.getMessage()).startsWith("404") && (fresh.contains(path) || marked(index, "=").contains(path))) continue;
                 throw e;
             }
             old.put(path, code);
