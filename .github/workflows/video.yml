@@ -45,7 +45,7 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: studio
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
           mkdir -p projects/sample && cp promo/sample/job.json projects/sample/
           python -c "import json;print(' '.join(s['say'] for s in json.load(open('projects/sample/job.json'))['scenes']))" | espeak-ng -s 160 --stdin -w projects/sample/voice.wav
           ffmpeg -v error -f lavfi -i color=c=0x7c5cff:s=500x900 -frames:v 1 projects/sample/screen.png
