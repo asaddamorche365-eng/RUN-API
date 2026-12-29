@@ -11,7 +11,7 @@ import android.widget.*;
 import java.util.Locale;
 
 public class RunActivity extends Activity {
-    private static final String[] MODELS = {"gpt-6.3-astra", "gpt-6.2-astra"};
+    private static final String[] MODELS = {"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"};
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private TextView status, steps, tokens, start;
@@ -65,6 +65,7 @@ public class RunActivity extends Activity {
         row.addView(link("📄 File dekho", v -> review()), new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(link("Chat", v -> startActivity(new Intent(this, ChatActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
         column.addView(row);
+        column.addView(link("🎬 Animation video banao", v -> startActivity(new Intent(this, VideoActivity.class))));
         root.addView(column);
         setContentView(root);
         permissions();
@@ -234,7 +235,7 @@ public class RunActivity extends Activity {
         EditText token = field("GitHub token (x-reply-apk)", prefs.getString("token", ""));
         Spinner model = new Spinner(this);
         model.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, MODELS));
-        model.setSelection(MODELS[1].equals(prefs.getString("astra", "")) ? 1 : 0);
+        model.setSelection(Math.max(0, java.util.Arrays.asList(MODELS).indexOf(prefs.getString("astra", ""))));
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20), dp(8), dp(20), 0);

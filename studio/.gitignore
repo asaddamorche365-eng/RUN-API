@@ -1,0 +1,9 @@
+
+projects/*
+!projects/example
+out/
+public/audio/
+public/jobs/
+node_modules/
+.venv/
+__pycache__/
