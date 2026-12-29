@@ -1,0 +1,96 @@
+# Headless check of the whole step 3 flow with a fake API: python3 flow.py outdir
+# post -> plan -> change -> Continue -> (bad JSON -> one fix) -> preview plays -> save -> reopen
+import base64, json, pathlib, sys
+from playwright.sync_api import sync_playwright
+
+out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+page_url = (pathlib.Path(__file__).resolve().parents[2] / "app/src/main/assets/studio/player.html").as_uri()
+
+FAKE = """
+window.FAKE = { queue: [], bodies: [], files: {} };
+window.Native = {
+  hasKey: () => true, budgetLeft: () => 100000,
+  call: (id, body) => { FAKE.bodies.push(JSON.parse(body)); const a = FAKE.queue.shift();
+    setTimeout(() => Studio.reply(id, true, JSON.stringify({ status: "completed", model: "gpt-6-luna",
+      usage: { input_tokens: 1000, output_tokens: 500 },
+      output: [{ type: "message", content: [{ type: "output_text", text: a }] }] })), 50); },
+  image: (id) => setTimeout(() => Studio.reply(id, false, "off"), 10),
+  save: (n, j) => { FAKE.files[n] = j; }, list: () => JSON.stringify(Object.keys(FAKE.files)), open: n => FAKE.files[n] || ""
+};
+"""
+PLAN = json.dumps({"style": "test", "why": "test", "title": "Flow test", "characters": [{"name": "A", "look": "x"}],
+                   "lines": [{"who": "A", "text": "test line", "action": "stands"}], "needs": []})
+def flat(tag):
+    return {"captions": True, "scenes": [
+        {"dur": 1.5, "say": tag + " scene one", "els": [{"type": "text", "text": "*" + tag + "* 1", "x": 360, "y": 420, "size": 90, "in": "words"}]},
+        {"dur": 1.5, "say": tag + " scene two", "transition": "slide", "els": [{"type": "circle", "x": 360, "y": 420, "r": 180, "color": "accent", "in": "pop", "glow": True}]}]}
+THREE = {"mode": "3d", "captions": True, "cast": {"A": {"shirt": "#3a7bd5"}, "B": {"shirt": "#d9534f"}}, "scenes": [
+    {"say": "test line one", "who": "A", "dur": 1.5, "set": "kitchen", "shot": "medium", "actors": [{"id": "A", "gesture": "wave"}, {"id": "B"}]},
+    {"say": "test line two", "who": "B", "dur": 1.5, "set": "nightField", "look": "NIGHT_EMBER", "shot": "close", "actors": [{"id": "B", "face": "scream", "gesture": "armsUp"}]},
+    {"say": "test effect", "dur": 1.5, "engine": "babylon", "kind": "portal", "title": "TEST"}]}
+results = []
+def check(name, ok, info=""):
+    results.append(bool(ok)); print("PASS" if ok else "FAIL", name, info)
+
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    pg = b.new_page(viewport={"width": 412, "height": 915}); errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.add_init_script(FAKE); pg.goto(page_url)
+    def idle():  # polled: the page CSP blocks wait_for_function
+        for _ in range(600):
+            pg.wait_for_timeout(100)
+            if pg.evaluate("() => !document.getElementById('go').disabled"): return
+        raise TimeoutError("still busy")
+    status = lambda: pg.inner_text("#status")
+    queue = lambda *a: pg.evaluate("a => FAKE.queue.push(...a)", list(a))
+    shot = lambda: pg.evaluate("document.getElementById('c').toDataURL()")
+    def seek(v): pg.evaluate("v => { const s = document.getElementById('seek'); s.value = v; s.oninput() }", v)
+    def plays():
+        seek(0); pg.click("#play"); pg.wait_for_timeout(600); a = shot(); pg.wait_for_timeout(900); c = shot(); pg.click("#play"); return a != c
+    def frames(name, total, fps=15):
+        d = out / name; d.mkdir(exist_ok=True)
+        for i in range(int(total * fps)):
+            seek(i / fps / total * 1000)
+            (d / f"f{i:04d}.png").write_bytes(base64.b64decode(shot().split(",")[1]))
+
+    pg.fill("#post", "flow test post"); pg.select_option("#model", "gpt-6-luna")
+    queue(PLAN); pg.click("#go"); idle()
+    check("plan shown", pg.is_visible("#review") and "Flow test" in pg.inner_text("#plan"), status())
+    pg.fill("#note", "change something"); queue(PLAN); pg.click("#change"); idle()
+    check("change keeps plan", pg.is_visible("#plan"), status())
+
+    pg.select_option("#mode", "2d"); queue(json.dumps(flat("first"))); pg.click("#yes"); idle()
+    check("2d ready", status().startswith("Ready"), status()); check("2d plays", plays()); frames("2d", 3)
+
+    queue('{"scenes":[]}', json.dumps(flat("fixed"))); n = pg.evaluate("FAKE.bodies.length"); pg.click("#yes"); idle()
+    check("bad json fixed once", status().startswith("Ready") and pg.evaluate("FAKE.bodies.length") == n + 2, status())
+
+    seek(300); before = shot()
+    broken = dict(flat("broken")); broken["scenes"] = broken["scenes"] + [{"dur": 1}]
+    queue(json.dumps(broken), "not json"); pg.click("#yes"); idle()
+    check("double failure reported", status().startswith("Hoy nai"), status())
+    seek(300); check("old preview survives failure", shot() == before); check("old preview still plays", plays())
+
+    pg.select_option("#mode", "3d"); queue(json.dumps(THREE)); pg.click("#yes"); idle()
+    check("3d ready", status().startswith("Ready"), status() + " " + pg.inner_text("#msg"))
+    pg.wait_for_timeout(1500); check("3d plays", plays()); frames("3d", 4.5)
+
+    seek(200); before = shot()
+    bad3d = dict(THREE); bad3d["scenes"] = [THREE["scenes"][0], {"dur": 1, "actors": []}]
+    queue(json.dumps(bad3d), "not json"); pg.click("#yes"); idle()
+    seek(200); check("3d preview survives failure", status().startswith("Hoy nai") and shot() == before, status())
+    check("3d preview still plays after failure", plays())
+
+    # valid shape, but throws only while drawing (unknown colour name in a gradient)
+    pg.select_option("#mode", "2d"); queue(json.dumps(flat("base"))); pg.click("#yes"); idle()
+    bad = flat("bad"); bad["scenes"][1]["els"][0]["color"] = {"linear": ["nocolour", "ink"]}
+    queue(json.dumps(bad), "not json"); pg.click("#yes"); idle()
+    check("preview plays after draw-time failure", status().startswith("Hoy nai") and plays(), status())
+
+    name = pg.evaluate("Object.keys(FAKE.files)[0]")
+    pg.select_option("#saved", name); pg.wait_for_timeout(1500); check("saved video reopens and plays", plays(), pg.inner_text("#msg"))
+    pg.screenshot(path=str(out / "screen.png"), full_page=True)
+    print("page errors:", errors[:6])
+    b.close()
+print(f"{sum(results)}/{len(results)} passed")

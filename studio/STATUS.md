@@ -31,3 +31,7 @@
   (about 4.4 MB). Babylon needs `FX.warm` or its first frame is empty. User's phone is an S24 Ultra; not tried on it yet.
 - Added GSAP (title eases), Cannon-es (`crash`), PixiJS (speed lines, confetti, shock), OGL + GLSL (backgrounds, model-written shader).
   `engines/fx.js` is now 4.4 MB. Left: GLB/VRM model upload (covers Mixamo/Sketchfab downloads). Rive needs user-made .riv files.
+- Step 3 check (2026-12-29): `studio/tools/flow.py outdir` runs the whole flow in Chromium with a fake API (14/14 pass;
+  build the engines first: `cd studio/blocky && npm ci && npm run build`).
+  Fixed: a story that failed in the trial draw left the preview frozen (`restoreStory` in `ui.js`; `verify` now draws the end of
+  each scene too). Still unticked: no run on the phone with a real key yet.

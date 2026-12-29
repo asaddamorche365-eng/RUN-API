@@ -108,10 +108,15 @@ var Studio = (function () {
     })).then(function () { return story; });
   }
 
+  // trial draw on a hidden canvas, middle and end of every scene
   function verify(story) {
-    var total = Player.load(document.createElement("canvas"), story), t = 0;
-    story.scenes.forEach(function (sc) { Player.draw(t + sc.dur * .5); t += sc.dur; });
-    return total;
+    try {
+      var t = 0;
+      Player.load(document.createElement("canvas"), story);
+      story.scenes.forEach(function (sc) { Player.draw(t + sc.dur * .5); Player.draw(t + sc.dur - .01); t += sc.dur; });
+    } finally {
+      window.restoreStory();
+    }
   }
 
   function animate() {
