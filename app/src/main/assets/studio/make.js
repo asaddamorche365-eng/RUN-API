@@ -1,8 +1,6 @@
 // Post -> style + script (user approves or asks for changes) -> story.json -> preview
 var Studio = (function () {
   var $ = function (id) { return document.getElementById(id); };
-  // USD per 1M tokens in / out (PLAN.md, seen 2026-12-29); search is per 1000 calls
-  var MODELS = { "gpt-6.3-astra": [8, 40], "gpt-6.2-sol": [2, 10], "gpt-6-luna": [.1, .5] }, SEARCH = 10;
   var waiting = {}, seq = 0, shot = "", logo = "", plan = null, project = null, used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 };
 
   var PLANNER = "You are the director of short vertical videos made from a social post.\n" +
@@ -31,46 +29,86 @@ var Studio = (function () {
   }
   function progress(text) { $("status").textContent = text; }
 
-  function count(r) {
-    var u = r.usage || {}, price = MODELS[r.model] || MODELS[$("model").value];
-    var n = (r.output || []).filter(function (o) { return o.type === "web_search_call" && (!o.action || o.action.type === "search"); }).length;
-    used.input += u.input_tokens || 0; used.output += u.output_tokens || 0;
-    used.cached += (u.input_tokens_details || {}).cached_tokens || 0; used.searches += n;
-    used.cost += ((u.input_tokens || 0) * price[0] + (u.output_tokens || 0) * price[1]) / 1e6 + n * SEARCH / 1000;
+  function count(model, r) {
+    var price = AI.MODELS[model];
+    used.input += r.input; used.output += r.output; used.cached += r.cached; used.searches += r.searches;
+    used.cost += (r.input * price[1] + r.output * price[2]) / 1e6 + r.searches * price[3] / 1000;
     $("usage").textContent = "Tokens: in " + used.input + " (cached " + used.cached + "), out " + used.output +
       " · search " + used.searches + " · ~$" + used.cost.toFixed(3);
   }
 
-  function textOf(r) {
-    var out = "";
-    (r.output || []).forEach(function (o) { (o.content || []).forEach(function (c) { if (c.type === "output_text") out += c.text; }); });
-    return out;
-  }
   function parse(s) {
     var a = s.indexOf("{"), b = s.lastIndexOf("}");
     if (a < 0 || b < a) throw new Error("JSON pai nai");
     return JSON.parse(s.slice(a, b + 1));
   }
 
-  function ask(instructions, input, search) {
-    var left = window.Native.budgetLeft();
+  function provider() { return AI.MODELS[$("model").value][0]; }
+
+  function ask(instructions, input, search, images) {
+    var left = window.Native.budgetLeft(), model = $("model").value;
     if (left < 8000) return Promise.reject(new Error("Ajker token budget shesh"));
-    var content = [{ type: "input_text", text: input }];
-    if (shot) content.push({ type: "input_image", image_url: shot });
-    var body = { model: $("model").value, instructions: instructions, input: [{ role: "user", content: content }],
-      stream: true, store: false, max_output_tokens: Math.min(20000, left) };
-    if (search) body.tools = [{ type: "web_search" }];
-    return native_("call", JSON.stringify(body)).then(function (raw) {
-      var r = JSON.parse(raw);
-      count(r);
-      if (r.status !== "completed") throw new Error((r.error && r.error.message) || "uttor purota ashe nai");
-      return textOf(r);
+    var body = AI.body(model, instructions, input, images || (shot ? [shot] : []), search, Math.min(20000, left));
+    return native_("call", provider(), model, JSON.stringify(body)).then(function (raw) {
+      var r = AI.read(model, raw);
+      window.Native.spent(r.input + r.output);
+      count(model, r);
+      if (r.error) throw new Error(r.error);
+      return r.text;
     });
   }
 
-  function busy(on) { ["go", "yes", "change"].forEach(function (id) { $(id).disabled = on; }); }
+  // a reply that does not load goes back once with the error
+  function story_(skill, answer, keep) {
+    function load(s) { var story = parse(s); if (keep) (story.images = story.images || {}).logo = keep; verify(story); return story; }
+    try { return Promise.resolve(load(answer)); } catch (e) {
+      progress("Ekta vul ache, thik korchi...");
+      return ask(skill, "This story.json failed with: " + e.message + "\nReturn the whole corrected JSON only.\n\n" + answer, false, []).then(load);
+    }
+  }
+
+  // shows a few rendered frames to the model and takes back a fixed story
+  function review() {
+    var now = window.Voice.current();
+    if (!now) return progress("Age ekta video banao");
+    run(function () {
+      var story = JSON.parse(JSON.stringify(now.data.story)), images = story.images || {};
+      var frames = [], big = document.createElement("canvas"), small = document.createElement("canvas"), t = 0;
+      small.width = 360; small.height = 480;
+      var step = Math.max(1, Math.ceil(story.scenes.length / 8));
+      try {
+        Player.load(big, story);
+        return Player.ready().then(function () {
+          story.scenes.forEach(function (sc, i) {
+            if (i % step === 0) {
+              Player.draw(t + sc.dur * .6);
+              small.getContext("2d").drawImage(big, 0, 0, 360, 480);
+              frames.push(small.toDataURL("image/jpeg", .8));
+            }
+            t += sc.dur;
+          });
+          window.restoreStory();
+          // embedded pictures are large and the model does not need them
+          delete story.images;
+          var skill = story.mode === "3d" ? window.SKILL3D : window.SKILL;
+          var input = "These are frames (every " + step + " scene) of the story.json below. Fix what looks wrong or dull: overlapping or cut-off " +
+            "text, empty screens, repeated shots, weak hook. Keep every spoken line (say) exactly as it is. Return the whole JSON only.\n\n" + JSON.stringify(story);
+          return ask(skill, input, false, frames).then(function (a) { return story_(skill, a); });
+        }).then(function (next) {
+          if (Object.keys(images).length) next.images = images;
+          now.data.story = next; now.data.used = used;
+          window.Native.save(now.id, JSON.stringify(now.data));
+          window.Voice.attach(now.id, now.data);
+          progress("Review hoye gese. ▶ diye dekho.");
+          window.scrollTo(0, 0);
+        });
+      } catch (e) { window.restoreStory(); throw e; }
+    });
+  }
+
+  function busy(on) { ["go", "yes", "change", "review2", "export", "pack"].forEach(function (id) { $(id).disabled = on; }); }
   function run(job) {
-    if (!window.Native.hasKey()) return progress("Age Chat settings e OpenAI key dao");
+    if (!window.Native.hasKey(provider())) { keyRow(); return progress("Age " + provider() + " API key dao (model er niche)"); }
     busy(true); progress("AI bhabche...");
     job().catch(function (e) { progress("Hoy nai: " + e.message); }).then(function () { busy(false); });
   }
@@ -132,11 +170,7 @@ var Studio = (function () {
           (logo ? "\n\nThe user gave a logo (images key \"logo\"): show it where it fits; in a 3d story set \"logo\":true on those scenes." : "");
         return ask(skill, input, false);
       }).then(function (answer) {
-        function load(s) { var story = parse(s); if (logo) (story.images = story.images || {}).logo = logo; verify(story); return story; }
-        try { return load(answer); } catch (e) {
-          progress("Ekta vul ache, thik korchi...");
-          return ask(skill, "This story.json failed with: " + e.message + "\nReturn the whole corrected JSON only.\n\n" + answer, false).then(load);
-        }
+        return story_(skill, answer, logo);
       }).then(embed).then(function (story) {
         window.openStory(story);
         project = project || String(Date.now());
@@ -184,11 +218,22 @@ var Studio = (function () {
     r.readAsDataURL(file);
   }
 
+  // OpenAI's key is the Chat one; Claude and Gemini keys are entered here
+  function keyRow() { $("keyrow").hidden = window.Native.hasKey(provider()); }
+
   if (window.Native) {
     $("search").checked = localStorage.getItem("search") !== "off";
     $("search").onchange = function () { localStorage.setItem("search", this.checked ? "on" : "off"); };
     $("logo").onchange = function () { pickLogo(this.files[0]); };
-    Object.keys(MODELS).forEach(function (m) { var o = document.createElement("option"); o.value = m; o.textContent = m + "  $" + MODELS[m][0] + "/" + MODELS[m][1]; $("model").appendChild(o); });
+    Object.keys(AI.MODELS).forEach(function (m) { var o = document.createElement("option"); o.value = m; o.textContent = m + "  $" + AI.MODELS[m][1] + "/" + AI.MODELS[m][2]; $("model").appendChild(o); });
+    $("model").onchange = keyRow;
+    $("keysave").onclick = function () {
+      var k = $("key").value.trim();
+      if (!k) return progress("Key paste koro");
+      window.Native.setKey(provider(), k); $("key").value = ""; keyRow(); progress("Key save holo");
+    };
+    $("review2").onclick = review;
+    keyRow();
     $("go").onclick = function () { project = null; window.Voice.attach(null, null); logo = ""; $("logo").value = ""; used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 }; direct(""); };
     $("change").onclick = function () { var n = $("note").value.trim(); if (n) direct(n); else progress("Ki bodlabo lekho"); };
     $("yes").onclick = animate;

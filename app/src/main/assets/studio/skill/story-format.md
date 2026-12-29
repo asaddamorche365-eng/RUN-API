@@ -31,3 +31,5 @@ ELEMENT: `type`, `x`, `y` (its centre), optional:
 | `group` | `els` (positions relative to the group), `mask`: `{w,h,r}`, `{circle:r}` or `{d}` |
 
 Order in `els` is draw order.
+
+A scene may add `"sfx"`: `whoosh_short|pop_soft|pop_b|money|bell_pop|riser_burst|click|none`. Without it the player picks by what is on screen.

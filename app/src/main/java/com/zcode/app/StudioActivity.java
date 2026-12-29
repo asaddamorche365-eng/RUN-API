@@ -138,61 +138,70 @@ public class StudioActivity extends Activity {
     }
 
     class Bridge {
+        private String keyName(String provider) { return provider.equals("openai") ? "key" : "key_" + provider; }
+
         @JavascriptInterface
-        public boolean hasKey() { return !getSharedPreferences("chat", MODE_PRIVATE).getString("key", "").isEmpty(); }
+        public boolean hasKey(String provider) { return !getSharedPreferences("chat", MODE_PRIVATE).getString(keyName(provider), "").isEmpty(); }
+
+        @JavascriptInterface
+        public void setKey(String provider, String key) {
+            getSharedPreferences("chat", MODE_PRIVATE).edit().putString(keyName(provider), key.trim()).apply();
+        }
 
         @JavascriptInterface
         public double budgetLeft() { return Budget.left(StudioActivity.this); }
 
-        // body is a Responses API request with stream:true; the reply is its final "response" object
         @JavascriptInterface
-        public void call(int id, String body) {
-            runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        public void spent(double tokens) { if (tokens > 0) Budget.add(StudioActivity.this, (long) tokens); }
+
+        // streams one request (ai.js builds the body); the reply is the stream's "data:" payloads, one per line
+        @JavascriptInterface
+        public void call(int id, String provider, String model, String body) {
+            awake(true);
             new Thread(() -> {
                 try {
-                    HttpURLConnection c = (HttpURLConnection) new URL("https://api.openai.com/v1/responses").openConnection();
+                    String key = getSharedPreferences("chat", MODE_PRIVATE).getString(keyName(provider), "");
+                    String url = provider.equals("claude") ? "https://api.anthropic.com/v1/messages"
+                            : provider.equals("gemini") ? "https://generativelanguage.googleapis.com/v1beta/models/"
+                                    + model.replaceAll("[^a-z0-9.-]", "") + ":streamGenerateContent?alt=sse"
+                            : "https://api.openai.com/v1/responses";
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                     live = c;
                     c.setRequestMethod("POST");
+                    c.setInstanceFollowRedirects(false); // the key must not follow a redirect
                     c.setConnectTimeout(30000);
                     c.setReadTimeout(600000);
                     c.setDoOutput(true);
-                    c.setRequestProperty("Authorization", "Bearer " + getSharedPreferences("chat", MODE_PRIVATE).getString("key", ""));
+                    if (provider.equals("claude")) {
+                        c.setRequestProperty("x-api-key", key);
+                        c.setRequestProperty("anthropic-version", "2023-06-01");
+                    } else if (provider.equals("gemini")) c.setRequestProperty("x-goog-api-key", key);
+                    else c.setRequestProperty("Authorization", "Bearer " + key);
                     c.setRequestProperty("Content-Type", "application/json");
                     try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
                     if (c.getResponseCode() >= 300) {
                         InputStream err = c.getErrorStream();
                         throw new IOException("API " + c.getResponseCode() + ": " + (err == null ? "" : new String(read(err, 100000), StandardCharsets.UTF_8)));
                     }
-                    String end = null;
-                    int chars = 0, shown = 0;
+                    StringBuilder all = new StringBuilder();
+                    int shown = 0;
                     try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
-                        for (String line; end == null && (line = in.readLine()) != null; ) {
+                        for (String line; (line = in.readLine()) != null; ) {
                             if (!line.startsWith("data:")) continue;
-                            JSONObject e;
-                            try { e = new JSONObject(line.substring(5).trim()); } catch (JSONException x) { continue; }
-                            String type = e.optString("type");
-                            if (type.equals("response.output_text.delta")) {
-                                chars += e.optString("delta").length();
-                                if (chars - shown > 200) { shown = chars; js("Studio.progress('Likhche... " + chars + " char')"); }
-                            } else if (type.startsWith("response.web_search_call")) {
-                                js("Studio.progress('Web e khujche...')");
-                            } else if (type.equals("response.completed") || type.equals("response.incomplete") || type.equals("response.failed")) {
-                                JSONObject r = e.getJSONObject("response");
-                                JSONObject u = r.optJSONObject("usage");
-                                if (u != null) Budget.add(StudioActivity.this, u.optLong("total_tokens"));
-                                end = r.toString();
-                            } else if (type.equals("error")) {
-                                throw new IOException(e.optString("message", "API error"));
+                            all.append(line.substring(5).trim()).append('\n');
+                            if (all.length() > 8000000) throw new IOException("uttor onek boro");
+                            if (all.length() - shown > 2000) {
+                                shown = all.length();
+                                js("Studio.progress('AI kaj korche... " + shown / 1000 + " KB')");
                             }
                         }
                     }
-                    if (end == null) throw new IOException("uttor purota ashe nai");
-                    reply(id, true, end);
+                    reply(id, true, all.toString());
                 } catch (Exception e) {
                     reply(id, false, String.valueOf(e.getMessage()));
                 } finally {
                     live = null;
-                    runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+                    awake(false);
                 }
             }).start();
         }
@@ -242,13 +251,21 @@ public class StudioActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void exportStart(int id, String project) {
+        public void exportStart(int id, String project, String cues, String seconds) {
             awake(true);
             later(id, () -> {
                 drop();
                 awake(true);
                 File v = voice(project);
-                exporter = new Exporter(v.isFile() ? v : null, new File(getCacheDir(), "studio.mp4"));
+                JSONArray list = new JSONArray(cues);
+                double[] times = new double[list.length()];
+                byte[][] sounds = new byte[list.length()][];
+                for (int k = 0; k < times.length; k++) {
+                    JSONObject cue = list.getJSONObject(k);
+                    times[k] = cue.getDouble("t");
+                    sounds[k] = read(getAssets().open("studio/sfx/" + cue.getString("name").replaceAll("[^a-z_]", "") + ".wav"), 2000000);
+                }
+                exporter = new Exporter(v.isFile() ? v : null, new File(getCacheDir(), "studio.mp4"), times, sounds, Double.parseDouble(seconds));
                 return "";
             });
         }

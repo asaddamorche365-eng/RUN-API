@@ -102,7 +102,7 @@ var Player = (function () {
       var size = 64; font(size, 800);
       size *= Math.min(1, (W - 80) / g.measureText(String(title)).width); font(size, 800);
       g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 24;
-      g.fillStyle = "#fff"; g.fillText(String(title), W / 2, 280 - 80 * window.FX.ease(story.scenes[i].titleEase || "back.out", clamp(t / .7)));
+      g.fillStyle = "#fff"; g.fillText(String(title), W / 2, (story.scenes[i].logo ? 295 : 170) - 40 * window.FX.ease(story.scenes[i].titleEase || "back.out", clamp(t / .7)));
       g.shadowColor = "transparent";
     }
   }
@@ -593,5 +593,24 @@ var Player = (function () {
     return { story: s, share: m.share };
   }
 
-  return { retime: retime, load: load, ready: ready, draw: draw, duration: duration };
+  // sound effects that follow what is on screen: [{t, name}]. A scene may name its own with "sfx".
+  var SOUNDS = ["whoosh_short", "pop_soft", "pop_b", "money", "bell_pop", "riser_burst", "click"];
+  var BYKIND = { coins: "money", confetti: "bell_pop", crash: "riser_burst", burst: "riser_burst", shock: "riser_burst" };
+  function sounds(s) {
+    var out = [], at = 0;
+    (s.scenes || []).forEach(function (sc, i) {
+      var own = SOUNDS.indexOf(sc.sfx) >= 0 ? sc.sfx : BYKIND[sc.kind] || (sc.overlay && BYKIND[sc.overlay.kind]) || (sc.title ? "pop_b" : i ? "whoosh_short" : "");
+      if (own && sc.sfx !== "none") out.push({ t: at, name: own });
+      (sc.els || []).forEach(function (e) {
+        var name = e["in"] === "pop" ? "pop_soft" : e.type === "number" ? "click" : "";
+        if (name) out.push({ t: at + Math.max(0, num(e.at, 0)), name: name });
+      });
+      at += sc.dur;
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    var last = -1;
+    return out.filter(function (c) { if (c.t - last < .25 || c.t >= at) return false; last = c.t; return true; });
+  }
+
+  return { sounds: sounds, retime: retime, load: load, ready: ready, draw: draw, duration: duration };
 })();

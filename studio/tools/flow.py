@@ -9,11 +9,15 @@ page_url = (pathlib.Path(__file__).resolve().parents[2] / "app/src/main/assets/s
 FAKE = """
 window.FAKE = { queue: [], bodies: [], files: {} };
 window.Native = {
-  hasKey: () => true, budgetLeft: () => 100000,
-  call: (id, body) => { FAKE.bodies.push(JSON.parse(body)); const a = FAKE.queue.shift();
-    setTimeout(() => Studio.reply(id, true, JSON.stringify({ status: "completed", model: "gpt-6-luna",
-      usage: { input_tokens: 1000, output_tokens: 500 },
-      output: [{ type: "message", content: [{ type: "output_text", text: a }] }] })), 50); },
+  hasKey: p => p !== "gemini" || !!FAKE.key, setKey: (p, k) => { FAKE.key = k; }, budgetLeft: () => 100000, spent: () => {}, getVoice: () => "",
+  call: (id, provider, model, body) => { FAKE.bodies.push(JSON.parse(body)); const a = FAKE.queue.shift();
+    const events = provider === "openai" ? [{ type: "response.completed", response: { status: "completed", usage: { input_tokens: 1000, output_tokens: 500 },
+          output: [{ type: "message", content: [{ type: "output_text", text: a }] }] } }]
+      : provider === "claude" ? [{ type: "message_start", message: { usage: { input_tokens: 900, cache_read_input_tokens: 100, output_tokens: 1 } } },
+          { type: "content_block_delta", delta: { type: "text_delta", text: a } },
+          { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 500 } }]
+      : [{ candidates: [{ content: { parts: [{ text: a }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 400, thoughtsTokenCount: 100 } }];
+    setTimeout(() => Studio.reply(id, true, events.map(e => JSON.stringify(e)).join("\\n")), 50); },
   image: (id) => setTimeout(() => Studio.reply(id, false, "off"), 10),
   save: (n, j) => { FAKE.files[n] = j; }, list: () => JSON.stringify(Object.keys(FAKE.files)), open: n => FAKE.files[n] || ""
 };
@@ -90,6 +94,15 @@ with sync_playwright() as p:
 
     name = pg.evaluate("Object.keys(FAKE.files)[0]")
     pg.select_option("#saved", name); pg.wait_for_timeout(1500); check("saved video reopens and plays", plays(), pg.inner_text("#msg"))
+    for model in ["claude-sonnet-5-6", "gemini-helium"]:
+        pg.select_option("#model", model)
+        if pg.is_visible("#keyrow"): pg.fill("#key", "test-key"); pg.click("#keysave")
+        pg.select_option("#mode", "2d"); queue(PLAN); pg.click("#go"); idle(); queue(json.dumps(flat("m"))); pg.click("#yes"); idle()
+        check(model + " makes a playing story", status().startswith("Ready") and plays() and "out 1000" in pg.inner_text("#usage"), status() + pg.inner_text("#usage"))
+    queue(json.dumps(flat("reviewed"))); pg.click("#review2"); idle()
+    check("review replaces story", status().startswith("Review") and "reviewed" in pg.inner_text("#vtext"), status())
+    check("review sends frames", pg.evaluate("() => JSON.stringify(FAKE.bodies.at(-1)).includes('image/jpeg')"))
+    check("effects cues", len(pg.evaluate("s => Player.sounds(s)", flat("x"))) == 1)  # pop and whoosh at once: one sound
     pg.screenshot(path=str(out / "screen.png"), full_page=True)
     print("page errors:", errors[:6])
     b.close()

@@ -2,7 +2,7 @@
 - [x] Step 0: plan and skill
 - [x] Step 1: player and Studio screen
 - [x] Step 2: premium renderer (code done; **user's "premium" approval pending, ask before step 3**)
-- [ ] Step 3: AI generation (code done, tested with a fake API; needs a run on the phone with a real key)
+- [x] Step 3: AI generation (user made a video on the phone, 2026-12-29)
 - [ ] Step 4: voice, sync, MP4
 - [ ] Step 5: 3D blocky style (preview done; export comes with step 4; not tried on a phone)
 - [ ] Step 6: more providers, review, sounds
@@ -39,3 +39,8 @@
   Checked on an Android 14 emulator by the `Studio device check` workflow (2d + 3d, MP3 + SRT -> 720x960 30 fps H.264 + AAC
   in Downloads, and the zip). Its `studio-check` artifact holds the exported files. Still unticked: not tried on the phone
   (real ElevenLabs audio + SRT, long video, whether it plays in sync).
+- Step 6 (2026-12-29): `ai.js` holds all three providers (bodies + stream reading); `call` in Java only moves bytes.
+  Claude/Gemini keys are typed in Studio. "AI review" sends up to 8 frames back. Effects: `Player.sounds` cues from
+  `assets/studio/sfx/` (copied from the reference pack, **licence unconfirmed**), mixed in `Exporter`.
+  Export works without a voice. 3D titles moved above the head. Claude and Gemini are only tested with fake replies:
+  unticked until a real key makes a playing story with each.

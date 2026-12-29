@@ -25,3 +25,4 @@ A scene is a character scene (three.js) by default. It can instead be, with no a
 Any scene may add a second engine on top: `"overlay":{"engine":"babylon","kind":"burst"}` (never the same engine as the scene).
 `"title":"short words"` puts big text on a scene. Characters carry the story; use effects where they add fun.
 - Keep the same names and looks throughout. Original characters only.
+- A scene may add `"sfx"`: `whoosh_short|pop_soft|pop_b|money|bell_pop|riser_burst|click|none`, when the moment calls for one.

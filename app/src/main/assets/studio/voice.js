@@ -80,17 +80,20 @@ var Voice = (function () {
 
   function lock(on) {
     busy = on;
-    ["export", "pack", "vaudio", "vsrt", "go", "yes", "change", "saved", "load", "play", "seek"].forEach(function (i) { $(i).disabled = on; });
+    ["review2", "model", "export", "pack", "vaudio", "vsrt", "go", "yes", "change", "saved", "load", "play", "seek"].forEach(function (i) { $(i).disabled = on; });
     $("cancel").hidden = !on;
   }
 
   function exportVideo() {
     if (busy) return;
-    if (!data.audioType || !data.srt) return say("Age audio ar SRT duitai dao");
+    // no voice at all is fine (a silent or effects-only video); a voice needs its SRT
+    if (data.audioType && !data.srt) return say("Voice er sathe SRT o dao");
     own(); window.stopPlayback(); lock(true); cancelled = false;
     var call = window.Studio.call, canvas = $("c"), total, frames, i = 0;
     say("Audio ready korchi...");
-    call("exportStart", id).then(function () {
+    total = shown.scenes.reduce(function (a, s) { return a + s.dur; }, 0);
+    var cues = $("sfx").checked ? window.Player.sounds(shown) : [];
+    call("exportStart", id, JSON.stringify(cues), String(total)).then(function () {
       total = window.Player.load(canvas, shown);
       return window.Player.ready();
     }).then(function () {
@@ -137,5 +140,5 @@ var Voice = (function () {
   $("pack").onclick = pack;
   $("cancel").onclick = function () { cancelled = true; };
 
-  return { attach: attach };
+  return { attach: attach, current: function () { return data && !busy ? (own(), { id: id, data: data }) : null; } };
 })();

@@ -1,11 +1,19 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var total = 0, now = 0, playing = false, last = 0, current = null;
+  var total = 0, now = 0, playing = false, last = 0, current = null, cues = [], heard = 0;
   var voice = $("voice");
   // with a voice loaded it is the clock
   function sound() { return voice.getAttribute("src") && voice.dataset.on === "1"; }
   function stop() { playing = false; $("play").textContent = "▶"; voice.pause(); }
   window.stopPlayback = stop;
+  // preview of the sound effects between the last frame and this one
+  function effects() {
+    var box = $("sfx"), on = !box || box.checked;
+    cues.forEach(function (c) {
+      if (on && c.t >= heard && c.t < now) { var a = new Audio("sfx/" + c.name + ".wav"); a.volume = .5; a.play().catch(function () {}); }
+    });
+    heard = now;
+  }
   function show() {
     if (!total) return;
     Player.draw(now);
@@ -20,14 +28,14 @@
   };
   function open(story) {
     var previous = total;
-    try { total = Player.load($("c"), story); now = 0; stop(); $("msg").textContent = ""; show(); current = story; Player.ready().then(show); }
+    try { total = Player.load($("c"), story); now = 0; stop(); $("msg").textContent = ""; show(); current = story; cues = Player.sounds(story); Player.ready().then(show); }
     catch (e) { total = previous; window.restoreStory(); $("msg").textContent = "Story thik nai: " + e.message; }
   }
   function frame(ms) {
     if (playing) {
       now = sound() && !voice.paused && !voice.ended ? voice.currentTime : now + (last ? (ms - last) / 1000 : 0);
       if (now >= total) { now = total; stop(); }
-      try { show(); } catch (e) { stop(); $("msg").textContent = "Story thik nai: " + e.message; }
+      try { show(); effects(); } catch (e) { stop(); $("msg").textContent = "Story thik nai: " + e.message; }
     }
     last = ms;
     requestAnimationFrame(frame);
@@ -36,7 +44,7 @@
     if (!total) return;
     if (playing) return stop();
     if (now >= total) now = 0;
-    playing = true; this.textContent = "⏸";
+    playing = true; this.textContent = "⏸"; heard = now;
     if (sound()) { voice.currentTime = now; voice.play().catch(function () {}); }
   };
   $("seek").oninput = function () { if (!total) return; stop(); now = this.value / 1000 * total; show(); };

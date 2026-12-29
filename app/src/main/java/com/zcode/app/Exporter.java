@@ -25,10 +25,17 @@ class Exporter {
     private int videoTrack = -1, frames, width, height;
     private int[] pixels;
 
-    // voice may be null: a silent video
-    Exporter(File voice, File out) throws IOException {
+    private final double[] times;  // sound effect cues
+    private final byte[][] sounds; // their 16-bit mono WAV files
+    private final double seconds;  // video length
+
+    // voice may be null: effects only, or a silent video
+    Exporter(File voice, File out, double[] times, byte[][] sounds, double seconds) throws IOException {
         this.out = out;
-        if (voice != null) encodeAudio(voice);
+        this.times = times;
+        this.sounds = sounds;
+        this.seconds = seconds;
+        if (voice != null || times.length > 0) encodeAudio(voice);
     }
 
     void frame(Bitmap b) throws IOException {
@@ -120,8 +127,46 @@ class Exporter {
         }
     }
 
-    // decode the whole voice file to PCM (a short voice-over fits in memory), then encode it as AAC
+    // voice (or silence) plus the effects, as AAC
     private void encodeAudio(File voice) throws IOException {
+        if (voice != null) decode(voice);
+        else encode(mix(new byte[(int) (Math.min(600, seconds) * 48000) * 2], 48000, 1), 48000, 1);
+    }
+
+    private static int le(byte[] a, int at, int bytes) {
+        int v = 0;
+        for (int i = 0; i < bytes; i++) v |= (a[at + i] & 255) << 8 * i;
+        return v;
+    }
+
+    private byte[] mix(byte[] pcm, int rate, int channels) throws IOException {
+        for (int k = 0; k < times.length; k++) {
+            byte[] w = sounds[k];
+            int at = 12, from = 0, size = 0, wavRate = 0;
+            while (at + 8 <= w.length) { // walk the WAV chunks
+                String id = new String(w, at, 4, "US-ASCII");
+                int n = le(w, at + 4, 4);
+                if (id.equals("fmt ")) wavRate = le(w, at + 12, 4);
+                if (id.equals("data")) { from = at + 8; size = Math.min(n, w.length - from); }
+                at += 8 + n + (n & 1);
+            }
+            if (wavRate <= 0 || size <= 0) continue;
+            int start = (int) (times[k] * rate), length = (int) ((long) (size / 2) * rate / wavRate);
+            for (int i = 0; i < length && (start + i + 1) * channels * 2 <= pcm.length; i++) {
+                int v = (short) le(w, from + 2 * (int) ((long) i * wavRate / rate), 2) / 2; // quieter than the voice
+                for (int ch = 0; ch < channels; ch++) {
+                    int p = ((start + i) * channels + ch) * 2;
+                    int sum = Math.max(-32768, Math.min(32767, (short) le(pcm, p, 2) + v));
+                    pcm[p] = (byte) sum;
+                    pcm[p + 1] = (byte) (sum >> 8);
+                }
+            }
+        }
+        return pcm;
+    }
+
+    // decode the whole voice file to PCM (a short voice-over fits in memory)
+    private void decode(File voice) throws IOException {
         MediaExtractor ex = new MediaExtractor();
         ByteArrayOutputStream pcm = new ByteArrayOutputStream();
         int rate, channels;
@@ -176,7 +221,14 @@ class Exporter {
         }
         if (channels > 2) throw new IOException("mono ba stereo audio dao");
 
+        // effects after the last word still need room
+        int bytes = (int) (Math.min(600, seconds) * rate) * channels * 2;
         byte[] data = pcm.toByteArray();
+        if (data.length < bytes) data = java.util.Arrays.copyOf(data, bytes);
+        encode(mix(data, rate, channels), rate, channels);
+    }
+
+    private void encode(byte[] data, int rate, int channels) throws IOException {
         MediaFormat f = MediaFormat.createAudioFormat("audio/mp4a-latm", rate, channels);
         f.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
         f.setInteger(MediaFormat.KEY_BIT_RATE, 64000 * channels);

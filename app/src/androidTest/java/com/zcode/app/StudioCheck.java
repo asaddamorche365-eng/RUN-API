@@ -56,6 +56,14 @@ public class StudioCheck extends Instrumentation {
                 out.append(" | ").append(status).append('\n');
                 if (!status.contains("save holo")) throw new Exception(out.toString());
             }
+            // no voice at all: effects only
+            String flat = new String(all(getContext().getAssets().open("story2d.json")), "UTF-8");
+            js("document.getElementById('json').value=" + JSONObject.quote(flat) + ";document.getElementById('load').click();document.getElementById('vstatus').textContent=''");
+            js("document.getElementById('export').click()");
+            waitFor("/save holo|hoy nai/.test(document.getElementById('vstatus').textContent)", "true", 600);
+            String silent = js("document.getElementById('vstatus').textContent");
+            out.append("no voice: ").append(silent).append('\n');
+            if (!silent.contains("save holo")) throw new Exception(out.toString());
             result.putString("stream", out + "RESULT OK\n");
         } catch (Throwable e) {
             result.putString("stream", "RESULT FAIL " + e + "\n");
