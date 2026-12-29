@@ -35,3 +35,7 @@
   build the engines first: `cd studio/blocky && npm ci && npm run build`).
   Fixed: a story that failed in the trial draw left the preview frozen (`restoreStory` in `ui.js`; `verify` now draws the end of
   each scene too). Still unticked: no run on the phone with a real key yet.
+- Step 4 (2026-12-29): `voice.js` (voice text, audio + SRT, sync, export, pack), `Player.retime`, `Exporter.java`.
+  Checked on an Android 14 emulator by the `Studio device check` workflow (2d + 3d, MP3 + SRT -> 720x960 30 fps H.264 + AAC
+  in Downloads, and the zip). Its `studio-check` artifact holds the exported files. Still unticked: not tried on the phone
+  (real ElevenLabs audio + SRT, long video, whether it plays in sync).
