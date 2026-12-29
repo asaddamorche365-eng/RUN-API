@@ -284,7 +284,7 @@ class Exporter {
         if (pcm.size() > 120000000) throw new IOException("audio onek lomba");
     }
 
-    static void toDownloads(Context context, File file, String name, String mime) throws IOException {
+    static Uri toDownloads(Context context, File file, String name, String mime) throws IOException {
         ContentResolver r = context.getContentResolver();
         ContentValues v = new ContentValues();
         v.put(MediaStore.Downloads.DISPLAY_NAME, name);
@@ -303,5 +303,6 @@ class Exporter {
         v.clear();
         v.put(MediaStore.Downloads.IS_PENDING, 0);
         r.update(uri, v, null, null);
+        return uri;
     }
 }

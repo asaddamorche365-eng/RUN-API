@@ -44,7 +44,7 @@ with sync_playwright() as p:
     def idle():  # polled: the page CSP blocks wait_for_function
         for _ in range(600):
             pg.wait_for_timeout(100)
-            if pg.evaluate("() => !document.getElementById('go').disabled"): return
+            if pg.evaluate("() => !document.getElementById('send').disabled"): return
         raise TimeoutError("still busy")
     status = lambda: pg.inner_text("#status")
     queue = lambda *a: pg.evaluate("a => FAKE.queue.push(...a)", list(a))
@@ -58,17 +58,24 @@ with sync_playwright() as p:
             seek(i / fps / total * 1000)
             (d / f"f{i:04d}.png").write_bytes(base64.b64decode(shot().split(",")[1]))
 
-    pg.fill("#post", "flow test post"); pg.select_option("#model", "gpt-6-luna")
-    queue(PLAN); pg.click("#go"); idle()
+    def say(text): pg.fill("#msgin", text); pg.click("#send")
+    def opt(sel, v):
+        if not pg.is_visible("#settings"): pg.click("#gear")
+        pg.select_option(sel, v); pg.click("#gear")
+    opt("#model", "gpt-6-luna")
+    png = out / "ref.png"; pg.screenshot(path=str(png), clip={"x": 0, "y": 0, "width": 100, "height": 100})
+    pg.set_input_files("#shot", str(png)); pg.wait_for_timeout(500); pg.fill(".ref input", "amar logo")
+    queue(PLAN); say("flow test post"); idle()
+    check("reference note sent", "1. amar logo" in pg.evaluate("() => JSON.stringify(FAKE.bodies[0])") and "input_image" in pg.evaluate("() => JSON.stringify(FAKE.bodies[0])"))
     check("plan shown", pg.is_visible("#review") and "Flow test" in pg.inner_text("#plan"), status())
-    pg.fill("#note", "change something"); queue(PLAN); pg.click("#change"); idle()
+    queue(PLAN); say("change something"); idle()
     check("change keeps plan", pg.is_visible("#plan"), status())
 
-    pg.select_option("#mode", "2d"); queue(json.dumps(flat("first"))); pg.click("#yes"); idle()
-    check("2d ready", status().startswith("Ready"), status()); check("2d plays", plays()); frames("2d", 3)
+    opt("#mode", "2d"); queue(json.dumps(flat("first"))); pg.click("#yes"); idle()
+    check("2d ready", status().startswith("Video ready"), status()); check("2d plays", plays()); frames("2d", 3)
 
     queue('{"scenes":[]}', json.dumps(flat("fixed"))); n = pg.evaluate("FAKE.bodies.length"); pg.click("#yes"); idle()
-    check("bad json fixed once", status().startswith("Ready") and pg.evaluate("FAKE.bodies.length") == n + 2, status())
+    check("bad json fixed once", status().startswith("Video ready") and pg.evaluate("FAKE.bodies.length") == n + 2, status())
 
     seek(300); before = shot()
     broken = dict(flat("broken")); broken["scenes"] = broken["scenes"] + [{"dur": 1}]
@@ -76,8 +83,8 @@ with sync_playwright() as p:
     check("double failure reported", status().startswith("Hoy nai"), status())
     seek(300); check("old preview survives failure", shot() == before); check("old preview still plays", plays())
 
-    pg.select_option("#mode", "3d"); queue(json.dumps(THREE)); pg.click("#yes"); idle()
-    check("3d ready", status().startswith("Ready"), status() + " " + pg.inner_text("#msg"))
+    opt("#mode", "3d"); queue(json.dumps(THREE)); pg.click("#yes"); idle()
+    check("3d ready", status().startswith("Video ready"), status() + " " + pg.inner_text("#msg"))
     pg.wait_for_timeout(1500); check("3d plays", plays()); frames("3d", 4.5)
 
     seek(200); before = shot()
@@ -87,23 +94,25 @@ with sync_playwright() as p:
     check("3d preview still plays after failure", plays())
 
     # valid shape, but throws only while drawing (unknown colour name in a gradient)
-    pg.select_option("#mode", "2d"); queue(json.dumps(flat("base"))); pg.click("#yes"); idle()
+    opt("#mode", "2d"); queue(json.dumps(flat("base"))); pg.click("#yes"); idle()
     bad = flat("bad"); bad["scenes"][1]["els"][0]["color"] = {"linear": ["nocolour", "ink"]}
     queue(json.dumps(bad), "not json"); pg.click("#yes"); idle()
     check("preview plays after draw-time failure", status().startswith("Hoy nai") and plays(), status())
 
     name = pg.evaluate("Object.keys(FAKE.files)[0]")
-    pg.select_option("#saved", name); pg.wait_for_timeout(1500); check("saved video reopens and plays", plays(), pg.inner_text("#msg"))
+    opt("#saved", name); pg.wait_for_timeout(1500); check("saved video reopens and plays", plays(), pg.inner_text("#msg"))
     for model in ["claude-sonnet-5-6", "gemini-helium"]:
-        pg.select_option("#model", model)
+        opt("#model", model)
         if pg.is_visible("#keyrow"): pg.fill("#key", "test-key"); pg.click("#keysave")
-        pg.select_option("#mode", "2d"); queue(PLAN); pg.click("#go"); idle(); queue(json.dumps(flat("m"))); pg.click("#yes"); idle()
-        check(model + " makes a playing story", status().startswith("Ready") and plays() and "out 1000" in pg.inner_text("#usage"), status() + pg.inner_text("#usage"))
+        opt("#mode", "2d"); pg.click("#new"); queue(PLAN); say("post for " + model); idle(); queue(json.dumps(flat("m"))); pg.click("#yes"); idle()
+        check(model + " makes a playing story", status().startswith("Video ready") and plays() and "out 1000" in pg.inner_text("#usage"), status() + pg.inner_text("#usage"))
     queue(json.dumps(flat("reviewed"))); pg.click("#review2"); idle()
-    check("review replaces story", status().startswith("Review") and "reviewed" in pg.inner_text("#vtext"), status())
+    check("review replaces story", status().startswith("Review") and "reviewed" in pg.text_content("#vtext"), status())
     check("review sends frames", pg.evaluate("() => JSON.stringify(FAKE.bodies.at(-1)).includes('image/jpeg')"))
     check("effects cues", len(pg.evaluate("s => Player.sounds(s)", flat("x"))) == 1)  # pop and whoosh at once: one sound
-    pg.screenshot(path=str(out / "screen.png"), full_page=True)
+    pg.screenshot(path=str(out / "screen.png"))
+    pg.click("#new"); pg.screenshot(path=str(out / "empty.png"))
+    pg.set_input_files("#shot", str(png)); pg.wait_for_timeout(500); pg.screenshot(path=str(out / "attach.png"))
     print("page errors:", errors[:6])
     b.close()
 print(f"{sum(results)}/{len(results)} passed")

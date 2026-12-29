@@ -28,6 +28,7 @@ public class StudioActivity extends Activity {
     private volatile HttpURLConnection live;
     private final ExecutorService work = Executors.newSingleThreadExecutor(); // export runs here, one job at a time
     private Exporter exporter; // only touched on the work thread
+    private volatile Uri saved; // the last exported video
 
     @Override
     protected void onCreate(Bundle state) {
@@ -289,11 +290,22 @@ public class StudioActivity extends Activity {
                 exporter.finish();
                 String name = "studio-" + System.currentTimeMillis() + ".mp4";
                 File f = new File(getCacheDir(), "studio.mp4");
-                Exporter.toDownloads(StudioActivity.this, f, name, "video/mp4");
+                saved = Exporter.toDownloads(StudioActivity.this, f, name, "video/mp4");
                 f.delete();
                 drop();
                 return name;
             });
+        }
+
+        @JavascriptInterface
+        public boolean openVideo() {
+            if (saved == null) return false;
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(saved, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         @JavascriptInterface

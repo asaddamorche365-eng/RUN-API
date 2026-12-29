@@ -64,6 +64,7 @@ public class StudioCheck extends Instrumentation {
             String silent = js("document.getElementById('vstatus').textContent");
             out.append("no voice: ").append(silent).append('\n');
             if (!silent.contains("save holo")) throw new Exception(out.toString());
+            if (!js("Native.openVideo()").equals("true")) out.append("note: no app to open video\n");
             result.putString("stream", out + "RESULT OK\n");
         } catch (Throwable e) {
             result.putString("stream", "RESULT FAIL " + e + "\n");

@@ -5,52 +5,79 @@
 @font-face{font-family:StudioAnek;src:url(fonts/anek.ttf);font-weight:100 800}
 @font-face{font-family:StudioBaloo;src:url(fonts/baloo.ttf);font-weight:400 800}
 @font-face{font-family:StudioSora;src:url(fonts/sora.ttf);font-weight:100 800}
-body{margin:0;padding:12px;background:#07070a;color:#fff;font-family:sans-serif}
-canvas{width:100%;max-height:68vh;object-fit:contain;border-radius:14px;background:#111}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#07070a;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;height:100vh}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #1c1c24} header b{flex:1;font-size:17px}
+#log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px} #log>*{flex-shrink:0}
+.bubble{max-width:88%;border-radius:16px;padding:10px 12px;font:14px/1.5 sans-serif;white-space:pre-wrap;word-break:break-word}
+.ai{align-self:flex-start;background:#16161e;border-bottom-left-radius:4px} .me{align-self:flex-end;background:#4b36b8;border-bottom-right-radius:4px}
+.me img{width:72px;height:72px;object-fit:cover;border-radius:8px;margin:0 6px 4px 0;vertical-align:top} .me small{display:block;color:#d6ceff}
+#status:empty{display:none} #status{color:#2fe6c8}
+pre{white-space:pre-wrap;word-break:break-word;font:14px/1.5 sans-serif;margin:0}
+#card{background:#111117;border-radius:16px;padding:10px}
+canvas{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:12px;background:#111}
 .row{display:flex;gap:8px;margin-top:10px;align-items:center}
 button,select{background:#1c1c24;color:#fff;border:0;border-radius:10px;padding:12px 14px;font-size:14px}
-input[type=range]{flex:1;accent-color:#7c5cff}
-input[type=password]{flex:1;min-width:0;background:#111117;color:#fff;border:1px solid #333;border-radius:10px;padding:12px}
-textarea{width:100%;box-sizing:border-box;height:110px;margin-top:10px;background:#111117;color:#fff;border:1px solid #333;border-radius:10px;padding:8px}
-#msg{color:#ff8a8a;font-size:13px;margin-top:6px}
+input[type=range]{flex:1;min-width:0;accent-color:#7c5cff}
+input[type=password],input[type=text]{flex:1;min-width:0;background:#111117;color:#fff;border:1px solid #333;border-radius:10px;padding:10px}
+textarea{width:100%;height:90px;background:#111117;color:#fff;border:1px solid #333;border-radius:10px;padding:8px}
 button.main{background:#7c5cff;flex:1} button:disabled{opacity:.4} select{flex:1;min-width:0}
-pre{white-space:pre-wrap;word-break:break-word;background:#111117;border-radius:10px;padding:10px;font:14px/1.5 sans-serif}
-#needs:not(:empty){background:#2a2210;border-radius:10px;padding:10px;font-size:14px;white-space:pre-wrap} #status{margin-top:8px;font-size:14px;color:#2fe6c8} #vstatus{margin-top:8px;font-size:14px;color:#2fe6c8} #usage{margin-top:8px;font-size:12px;color:#8a8a99} summary{margin-top:14px;color:#8a8a99}
+footer{border-top:1px solid #1c1c24;padding:8px 10px} #refs:not(:empty){max-height:32vh;overflow-y:auto;margin-bottom:8px}
+.ref{display:flex;gap:8px;align-items:center;margin-top:6px} .ref img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+#compose{display:flex;gap:8px;align-items:flex-end} #msgin{height:46px;flex:1;font-size:15px;padding:11px 12px;border-radius:22px;resize:none}
+#compose button{height:46px;width:46px;padding:0;border-radius:50%;font-size:19px} #send{background:#7c5cff}
+#settings{max-height:45vh;overflow-y:auto;padding:0 12px 10px;border-bottom:1px solid #1c1c24}
+#msg{color:#ff8a8a;font-size:13px}
+#needs:not(:empty){background:#2a2210;border-radius:10px;padding:8px;margin-top:8px}
+#vstatus{margin-top:8px;font-size:14px;color:#2fe6c8} #usage{font-size:12px;color:#8a8a99} summary{margin-top:10px;color:#8a8a99;padding:6px 0}
 </style></head><body>
-<canvas id="c"></canvas>
-<div class="row"><button id="play">▶</button><input id="seek" type="range" min="0" max="1000" value="0"><span id="time"></span></div>
-<div id="msg"></div>
-<textarea id="post" placeholder="Tomar post ta lekho"></textarea>
+<header><b>🎬 Studio</b><button id="new">＋ Notun</button><button id="gear">⚙</button></header>
+<div id="settings" hidden>
 <div class="row"><select id="model"></select></div>
-<div class="row" id="keyrow" hidden><input id="key" type="password" placeholder="API key" autocomplete="off"><button id="keysave">Save</button></div>
 <div class="row"><select id="mode"><option value="3d">3D character</option><option value="2d">2D motion</option></select>
 <label><input id="search" type="checkbox" checked> Web search</label></div>
-<div class="row"><input id="shot" type="file" accept="image/*"></div>
-<div class="row"><button id="go" class="main">✨ Style ar script banao</button></div>
-<div id="status"></div>
-<div id="review" hidden>
-<pre id="plan"></pre>
-<div id="needs"></div>
-<div class="row">Logo: <input id="logo" type="file" accept="image/*"></div>
-<textarea id="note" placeholder="Info dao, ba ki bodlabo lekho"></textarea>
-<div class="row"><button id="change">Bodlao / info dao</button><button id="yes" class="main">Continue ▶ Animation</button></div>
-</div>
-<div id="va" hidden>
-<pre id="vtext"></pre>
-<div class="row"><button id="vcopy">Voice text copy</button></div>
-<div class="row">Audio: <input id="vaudio" type="file" accept="audio/*"></div>
-<div class="row">SRT: <input id="vsrt" type="file" accept=".srt,text/*,application/x-subrip,application/octet-stream"></div>
-<div id="vstatus"></div>
-<div class="row"><label><input id="sfx" type="checkbox" checked> Sound effect</label><button id="review2">🔍 AI review</button></div>
-<div class="row"><button id="export" class="main">🎬 MP4 export</button><button id="pack">Zip pack</button></div>
-<button id="cancel" hidden>Cancel</button>
-<audio id="voice" preload="auto"></audio>
-</div>
-<div id="usage"></div>
 <div class="row"><select id="saved"></select></div>
 <details><summary>story.json paste</summary>
 <textarea id="json" placeholder="story.json ekhane paste koro"></textarea>
 <div class="row"><button id="load">Paste kora story chalao</button></div>
 </details>
+</div>
+<main id="log">
+<div class="bubble ai">Ki niye video banabo? Post ta lekho. 🖼 diye pic dile niche likhe dio oita kiser (character, logo, news screenshot...).</div>
+<div id="card" hidden>
+<canvas id="c"></canvas>
+<div class="row"><button id="play">▶</button><input id="seek" type="range" min="0" max="1000" value="0"><span id="time"></span></div>
+<div id="msg"></div>
+<div id="va" hidden>
+<div class="row"><button id="export" class="main">💾 Video save</button><button id="review2">🔍 AI review</button></div>
+<button id="watch" class="main" hidden>▶ Save kora video kholo</button>
+<div id="vstatus"></div>
+<button id="cancel" hidden>Cancel</button>
+<details><summary>🎙 Voice, sound, zip</summary>
+<pre id="vtext"></pre>
+<div class="row"><button id="vcopy">Voice text copy</button></div>
+<div class="row">Audio: <input id="vaudio" type="file" accept="audio/*"></div>
+<div class="row">SRT: <input id="vsrt" type="file" accept=".srt,text/*,application/x-subrip,application/octet-stream"></div>
+<div class="row"><label><input id="sfx" type="checkbox" checked> Sound effect</label><button id="pack">Zip pack</button></div>
+</details>
+<audio id="voice" preload="auto"></audio>
+</div>
+</div>
+<div id="review" class="bubble ai" hidden>
+<pre id="plan"></pre>
+<div id="needs"></div>
+<div class="row"><button id="yes" class="main">Continue ▶ Animation</button></div>
+<small>Bodlate chaile niche lekho.</small>
+</div>
+<div id="status" class="bubble ai"></div>
+<div id="usage"></div>
+</main>
+<footer>
+<div class="row" id="keyrow" hidden style="margin:0 0 8px"><input id="key" type="password" placeholder="API key" autocomplete="off"><button id="keysave">Save</button></div>
+<div id="refs"></div>
+<div id="compose"><button id="attach" title="Pic">🖼</button><textarea id="msgin" rows="1" placeholder="Message lekho..."></textarea><button id="send">➤</button></div>
+<input id="shot" type="file" accept="image/*" multiple hidden>
+<textarea id="post" hidden></textarea>
+</footer>
 <script src="engines/host.js"></script><script src="engines/fx.js"></script><script src="player.js"></script><script src="ui.js"></script><script src="skill.js"></script><script src="ai.js"></script><script src="voice.js"></script><script src="make.js"></script>
 </body></html>

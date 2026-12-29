@@ -33,13 +33,14 @@ var Voice = (function () {
       } catch (e) { note += " · " + e.message; }
     }
     window.openStory(shown);
-    say(note);
+    // voice is optional, so say nothing until one of the two is added
+    say(data.audioType || data.srt ? note : "");
   }
 
   function attach(project, next) {
     if (busy) return;
     id = project; data = next && next.story ? next : null;
-    $("va").hidden = !data;
+    $("va").hidden = !data; $("watch").hidden = true; say("");
     $("vaudio").value = ""; $("vsrt").value = "";
     if (!data) { setAudio(""); audio.dataset.on = ""; return; }
     setAudio(id && data.audioType && window.Native ? window.Native.getVoice(id) : "");
@@ -80,7 +81,7 @@ var Voice = (function () {
 
   function lock(on) {
     busy = on;
-    ["review2", "model", "export", "pack", "vaudio", "vsrt", "go", "yes", "change", "saved", "load", "play", "seek"].forEach(function (i) { $(i).disabled = on; });
+    ["send", "new", "attach", "review2", "model", "export", "pack", "vaudio", "vsrt", "yes", "saved", "load", "play", "seek"].forEach(function (i) { $(i).disabled = on; });
     $("cancel").hidden = !on;
   }
 
@@ -110,6 +111,7 @@ var Voice = (function () {
       return next();
     }).then(function (name) {
       say("Downloads e save holo: " + name);
+      $("watch").hidden = false;
     }).catch(function (e) {
       window.Native.exportCancel();
       say("Export hoy nai: " + e.message);
@@ -137,6 +139,7 @@ var Voice = (function () {
   $("vsrt").onchange = function () { addSrt(this.files[0]); };
   $("vcopy").onclick = function () { window.Native.copy(text()); say("Copy holo. ElevenLabs e paste koro."); };
   $("export").onclick = exportVideo;
+  $("watch").onclick = function () { if (!window.Native.openVideo()) say("Gallery ba Files app e Downloads folder dekho"); };
   $("pack").onclick = pack;
   $("cancel").onclick = function () { cancelled = true; };
 

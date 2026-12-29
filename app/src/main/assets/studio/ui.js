@@ -28,7 +28,7 @@
   };
   function open(story) {
     var previous = total;
-    try { total = Player.load($("c"), story); now = 0; stop(); $("msg").textContent = ""; show(); current = story; cues = Player.sounds(story); Player.ready().then(show); }
+    try { total = Player.load($("c"), story); now = 0; stop(); $("msg").textContent = ""; $("card").hidden = false; show(); current = story; cues = Player.sounds(story); Player.ready().then(show); }
     catch (e) { total = previous; window.restoreStory(); $("msg").textContent = "Story thik nai: " + e.message; }
   }
   function frame(ms) {

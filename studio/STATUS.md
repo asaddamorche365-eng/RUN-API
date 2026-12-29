@@ -44,3 +44,6 @@
   `assets/studio/sfx/` (copied from the reference pack, **licence unconfirmed**), mixed in `Exporter`.
   Export works without a voice. 3D titles moved above the head. Claude and Gemini are only tested with fake replies:
   unticked until a real key makes a playing story with each.
+- Chat screen (user request, 2026-12-29): composer + bubbles in `player.html`, model/mode/saved under ⚙. Up to 4 reference
+  pictures, each with the user's note (`refs` in the project); a note containing "logo" also puts it in the video.
+  "Video save" is on the video card, with a button to open the saved file.
