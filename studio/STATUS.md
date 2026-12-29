@@ -1,7 +1,7 @@
 # Status
 - [x] Step 0: plan and skill
 - [x] Step 1: player and Studio screen
-- [ ] Step 2: premium renderer (next)
+- [x] Step 2: premium renderer (code done; **user's "premium" approval pending, ask before step 3**)
 - [ ] Step 3: AI generation
 - [ ] Step 4: voice, sync, MP4
 - [ ] Step 5: 3D blocky style
@@ -12,3 +12,9 @@
 - Headless check: load `player.html` in Chromium (Playwright), paste a story, look at the frames.
 - CI builds `motion-studio` and uploads the APK as a run artifact; only `main` publishes releases.
 - `Player.retime` is still to be added (step 4). Keep network off in the WebView.
+- Step 2: `player.js` + `story-format.md` are now v2: gradients, shadow, glow, blur, SVG paths, masks, camera, depth,
+  3D tilt, word-by-word type, particles, light sweep, motion blur, `id` carries an object across scenes.
+  Removed: flat pattern backdrops, slam/shake/pulse, serif/mono/comic fonts, `poly`, stroked captions.
+- Fonts (OFL, licences beside them): Anek Bangla, Baloo Da 2, Sora; in `assets/studio/fonts/`. Bangla checked.
+- `studio/tools/render.py story.json out [30]` renders check frames or a clip.
+- Headless desktop draw time: median 22 ms, p95 29 ms per frame. Not yet tried on a phone.

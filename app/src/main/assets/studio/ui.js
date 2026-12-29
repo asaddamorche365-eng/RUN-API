@@ -9,7 +9,7 @@
   }
   function open(story) {
     var previous = total;
-    try { total = Player.load($("c"), story); now = 0; playing = false; $("play").textContent = "▶"; $("msg").textContent = ""; show(); }
+    try { total = Player.load($("c"), story); now = 0; playing = false; $("play").textContent = "▶"; $("msg").textContent = ""; show(); Player.ready().then(show); }
     catch (e) { total = previous; $("msg").textContent = "Story thik nai: " + e.message; }
   }
   function frame(ms) {
