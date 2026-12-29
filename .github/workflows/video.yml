@@ -1,0 +1,61 @@
+name: Make video
+run-name: video ${{ inputs.id || 'sample test' }}
+on:
+  workflow_dispatch:
+    inputs:
+      id: { description: "job id", required: true, type: string }
+  pull_request:
+    paths: ['studio/**', '.github/workflows/video.yml']
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ID: ${{ inputs.id || 'sample' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check job id
+        run: '[[ "$ID" =~ ^[a-z0-9-]+$ ]]'
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            studio/node_modules/.remotion
+          key: video-models-v1
+      - name: Install
+        working-directory: studio
+        run: |
+          npm install --no-audit --no-fund
+          pip install -q -r requirements.txt
+          npx remotion browser ensure
+      - name: Get job files
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch --depth 1 origin video-jobs
+          git show "FETCH_HEAD:jobs/$ID/job.json" > /dev/null
+          mkdir -p "studio/projects/$ID"
+          git archive FETCH_HEAD "jobs/$ID" | tar -x --strip-components=2 -C "studio/projects/$ID"
+      - name: Make sample job
+        if: github.event_name == 'pull_request'
+        working-directory: studio
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+          mkdir -p projects/sample && cp promo/sample/job.json projects/sample/
+          python -c "import json;print(' '.join(s['say'] for s in json.load(open('projects/sample/job.json'))['scenes']))" | espeak-ng -s 160 --stdin -w projects/sample/voice.wav
+          ffmpeg -v error -f lavfi -i color=c=0x7c5cff:s=500x900 -frames:v 1 projects/sample/screen.png
+      - name: Render
+        working-directory: studio
+        run: python promo/make_video.py "projects/$ID"
+      - uses: actions/upload-artifact@v4
+        with: { name: "video-${{ env.ID }}", path: "studio/out/${{ env.ID }}.mp4" }
+      - name: Publish
+        if: github.event_name == 'workflow_dispatch'
+        run: gh release create "video-$ID" "studio/out/$ID.mp4" --title "Video $ID" --notes "Promo video" --latest=false
+        env:
+          GH_TOKEN: ${{ github.token }}

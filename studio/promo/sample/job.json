@@ -1,0 +1,8 @@
+{"hook":"Posting every day is hard","end_title":"MEMOO","end_line":"Try it today","hero_color":"#1f9d8a","friend_color":"#8a4fbf","voice":"voice.wav","screenshot":"screen.png",
+"scenes":[
+{"say":"Every night I stare at an empty post box.","place":"home","shot":"close","who":"hero","face":"worried","gesture":"none"},
+{"say":"My friend posts daily and never looks tired.","place":"street","shot":"medium","who":"both","face":"shock","gesture":"point"},
+{"say":"So I asked him for his secret.","place":"street","shot":"walk","who":"hero","face":"talk"},
+{"say":"He opened one app and showed me this.","place":"plaza","shot":"medium","who":"hero","face":"happy","gesture":"present","screen":true},
+{"say":"Now my replies are done before dinner.","place":"castle","shot":"wide","who":"both","face":"laugh","gesture":"cheer"},
+{"say":"Try it and thank me later.","place":"night","shot":"close","who":"hero","face":"smug","gesture":"wave"}]}
