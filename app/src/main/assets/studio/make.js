@@ -22,8 +22,12 @@ var Studio = (function () {
     var w = waiting[id]; delete waiting[id];
     if (w) ok ? w[0](text) : w[1](new Error(text));
   }
-  function native_(name, arg) {
-    return new Promise(function (ok, no) { waiting[++seq] = [ok, no]; window.Native[name](seq, arg); });
+  function native_(name) {
+    var args = [].slice.call(arguments, 1).filter(function (x) { return x !== null; });
+    return new Promise(function (ok, no) {
+      waiting[++seq] = [ok, no];
+      window.Native[name].apply(window.Native, [seq].concat(args));
+    });
   }
   function progress(text) { $("status").textContent = text; }
 
@@ -136,7 +140,9 @@ var Studio = (function () {
       }).then(embed).then(function (story) {
         window.openStory(story);
         project = project || String(Date.now());
-        window.Native.save(project, JSON.stringify({ post: $("post").value, plan: plan, story: story, used: used }));
+        var data = { post: $("post").value, plan: plan, story: story, used: used };
+        window.Native.save(project, JSON.stringify(data));
+        window.Voice.attach(project, data);
         saved();
         progress("Ready. Upore ▶ chapo.");
         window.scrollTo(0, 0);
@@ -183,7 +189,7 @@ var Studio = (function () {
     $("search").onchange = function () { localStorage.setItem("search", this.checked ? "on" : "off"); };
     $("logo").onchange = function () { pickLogo(this.files[0]); };
     Object.keys(MODELS).forEach(function (m) { var o = document.createElement("option"); o.value = m; o.textContent = m + "  $" + MODELS[m][0] + "/" + MODELS[m][1]; $("model").appendChild(o); });
-    $("go").onclick = function () { project = null; logo = ""; $("logo").value = ""; used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 }; direct(""); };
+    $("go").onclick = function () { project = null; window.Voice.attach(null, null); logo = ""; $("logo").value = ""; used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 }; direct(""); };
     $("change").onclick = function () { var n = $("note").value.trim(); if (n) direct(n); else progress("Ki bodlabo lekho"); };
     $("yes").onclick = animate;
     $("shot").onchange = function () { pick(this.files[0]); };
@@ -191,10 +197,10 @@ var Studio = (function () {
       if (!this.value) return;
       var p = JSON.parse(window.Native.open(this.value) || "null");
       if (!p) return progress("Khulte parlam na");
-      project = this.value; plan = p.plan; used = p.used || used; $("post").value = p.post; showPlan(); window.openStory(p.story);
+      project = this.value; plan = p.plan; used = p.used || used; $("post").value = p.post || ""; if (plan) showPlan(); window.openStory(p.story); window.Voice.attach(project, p);
     };
     saved();
   }
 
-  return { reply: reply, progress: progress };
+  return { reply: reply, progress: progress, call: native_, saved: saved };
 })();

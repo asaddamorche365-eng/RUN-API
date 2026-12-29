@@ -4,3 +4,4 @@ build/
 local.properties
 studio/blocky/node_modules/
 app/src/main/assets/studio/engines/
+app/src/androidTest/assets/

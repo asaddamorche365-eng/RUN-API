@@ -10,6 +10,14 @@ import android.webkit.*;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import org.json.*;
 
 // Motion Studio: the screen is assets/studio (offline WebView); only this class talks to the network
@@ -18,6 +26,8 @@ public class StudioActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picker;
     private volatile HttpURLConnection live;
+    private final ExecutorService work = Executors.newSingleThreadExecutor(); // export runs here, one job at a time
+    private Exporter exporter; // only touched on the work thread
 
     @Override
     protected void onCreate(Bundle state) {
@@ -69,6 +79,52 @@ public class StudioActivity extends Activity {
         File d = new File(getFilesDir(), "studio");
         d.mkdirs();
         return d;
+    }
+
+    private File voice(String project) {
+        File d = new File(getFilesDir(), "studio-voice");
+        d.mkdirs();
+        return new File(d, project.replaceAll("[^0-9]", "") + ".audio");
+    }
+
+    private void awake(boolean on) {
+        runOnUiThread(() -> {
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
+    private interface Job { String run() throws Exception; }
+
+    private void later(int id, Job job) {
+        work.execute(() -> {
+            try {
+                reply(id, true, job.run());
+            } catch (Throwable e) { // OutOfMemoryError too: the page must get an answer
+                drop();
+                reply(id, false, String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    private void drop() {
+        if (exporter != null) exporter.release();
+        exporter = null;
+        awake(false);
+    }
+
+    private static void zip(ZipOutputStream z, String name, InputStream in) throws IOException {
+        z.putNextEntry(new ZipEntry(name));
+        byte[] b = new byte[65536];
+        for (int n; (n = in.read(b)) > 0; ) z.write(b, 0, n);
+        z.closeEntry();
+        in.close();
+    }
+
+    private void zipAssets(ZipOutputStream z, String path) throws IOException {
+        String[] inside = getAssets().list(path);
+        if (inside == null || inside.length == 0) zip(z, "player" + path.substring("studio".length()), getAssets().open(path));
+        else for (String n : inside) zipAssets(z, path + "/" + n);
     }
 
     private static byte[] read(InputStream in, int cap) throws IOException {
@@ -162,6 +218,93 @@ public class StudioActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void copy(String text) {
+            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("voice", text));
+        }
+
+        @JavascriptInterface
+        public boolean putVoice(String project, String base64) {
+            try (OutputStream o = new FileOutputStream(voice(project))) {
+                o.write(Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String getVoice(String project) {
+            try (InputStream in = new FileInputStream(voice(project))) {
+                return Base64.encodeToString(read(in, 30000000), Base64.NO_WRAP);
+            } catch (IOException e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void exportStart(int id, String project) {
+            awake(true);
+            later(id, () -> {
+                drop();
+                awake(true);
+                File v = voice(project);
+                exporter = new Exporter(v.isFile() ? v : null, new File(getCacheDir(), "studio.mp4"));
+                return "";
+            });
+        }
+
+        @JavascriptInterface
+        public void exportFrame(int id, String base64) {
+            later(id, () -> {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length);
+                if (b == null || exporter == null) throw new IOException("frame nai");
+                exporter.frame(b);
+                b.recycle();
+                return "";
+            });
+        }
+
+        @JavascriptInterface
+        public void exportEnd(int id) {
+            later(id, () -> {
+                if (exporter == null) throw new IOException("export nai");
+                exporter.finish();
+                String name = "studio-" + System.currentTimeMillis() + ".mp4";
+                File f = new File(getCacheDir(), "studio.mp4");
+                Exporter.toDownloads(StudioActivity.this, f, name, "video/mp4");
+                f.delete();
+                drop();
+                return name;
+            });
+        }
+
+        @JavascriptInterface
+        public void exportCancel() { work.execute(StudioActivity.this::drop); }
+
+        // files: {"story.json": text, ...}; the player, the skill and this video's voice are added here
+        @JavascriptInterface
+        public void pack(int id, String project, String files, String voiceName) {
+            later(id, () -> {
+                File f = new File(getCacheDir(), "pack.zip");
+                JSONObject texts = new JSONObject(files);
+                try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(f))) {
+                    for (java.util.Iterator<String> k = texts.keys(); k.hasNext(); ) {
+                        String n = k.next();
+                        zip(z, n, new ByteArrayInputStream(texts.getString(n).getBytes(StandardCharsets.UTF_8)));
+                    }
+                    File v = voice(project);
+                    if (v.isFile()) zip(z, voiceName.replaceAll("[^A-Za-z0-9.]", ""), new FileInputStream(v));
+                    zipAssets(z, "studio");
+                }
+                String name = "studio-pack-" + System.currentTimeMillis() + ".zip";
+                Exporter.toDownloads(StudioActivity.this, f, name, "application/zip");
+                f.delete();
+                return name;
+            });
+        }
+
+        @JavascriptInterface
         public void save(String name, String json) {
             try (OutputStream o = new FileOutputStream(new File(dir(), name.replaceAll("[^0-9]", "") + ".json"))) {
                 o.write(json.getBytes(StandardCharsets.UTF_8));
@@ -195,6 +338,8 @@ public class StudioActivity extends Activity {
     protected void onDestroy() {
         HttpURLConnection c = live;
         if (c != null) new Thread(c::disconnect).start();
+        work.execute(() -> { if (exporter != null) exporter.release(); exporter = null; });
+        work.shutdown();
         web.destroy();
         web = null;
         super.onDestroy();

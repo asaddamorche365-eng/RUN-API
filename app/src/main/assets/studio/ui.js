@@ -1,6 +1,11 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var total = 0, now = 0, playing = false, last = 0, current = null;
+  var voice = $("voice");
+  // with a voice loaded it is the clock
+  function sound() { return voice.getAttribute("src") && voice.dataset.on === "1"; }
+  function stop() { playing = false; $("play").textContent = "▶"; voice.pause(); }
+  window.stopPlayback = stop;
   function show() {
     if (!total) return;
     Player.draw(now);
@@ -15,22 +20,28 @@
   };
   function open(story) {
     var previous = total;
-    try { total = Player.load($("c"), story); now = 0; playing = false; $("play").textContent = "▶"; $("msg").textContent = ""; show(); current = story; Player.ready().then(show); }
+    try { total = Player.load($("c"), story); now = 0; stop(); $("msg").textContent = ""; show(); current = story; Player.ready().then(show); }
     catch (e) { total = previous; window.restoreStory(); $("msg").textContent = "Story thik nai: " + e.message; }
   }
   function frame(ms) {
     if (playing) {
-      now += last ? (ms - last) / 1000 : 0;
-      if (now >= total) { now = total; playing = false; $("play").textContent = "▶"; }
-      try { show(); } catch (e) { playing = false; $("play").textContent = "▶"; $("msg").textContent = "Story thik nai: " + e.message; }
+      now = sound() && !voice.paused && !voice.ended ? voice.currentTime : now + (last ? (ms - last) / 1000 : 0);
+      if (now >= total) { now = total; stop(); }
+      try { show(); } catch (e) { stop(); $("msg").textContent = "Story thik nai: " + e.message; }
     }
     last = ms;
     requestAnimationFrame(frame);
   }
-  $("play").onclick = function () { if (!total) return; if (now >= total) now = 0; playing = !playing; this.textContent = playing ? "⏸" : "▶"; };
-  $("seek").oninput = function () { if (!total) return; playing = false; $("play").textContent = "▶"; now = this.value / 1000 * total; show(); };
+  $("play").onclick = function () {
+    if (!total) return;
+    if (playing) return stop();
+    if (now >= total) now = 0;
+    playing = true; this.textContent = "⏸";
+    if (sound()) { voice.currentTime = now; voice.play().catch(function () {}); }
+  };
+  $("seek").oninput = function () { if (!total) return; stop(); now = this.value / 1000 * total; show(); };
   $("load").onclick = function () {
-    try { open(JSON.parse($("json").value)); } catch (e) { $("msg").textContent = "JSON vul: " + e.message; }
+    try { var s = JSON.parse($("json").value); open(s); if (current === s && window.Voice) window.Voice.attach(null, { story: s }); } catch (e) { $("msg").textContent = "JSON vul: " + e.message; }
   };
   $("msg").textContent = "";
   requestAnimationFrame(frame);

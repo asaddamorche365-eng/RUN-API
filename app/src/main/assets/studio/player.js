@@ -446,8 +446,10 @@ var Player = (function () {
 
   function caption(sc, t) {
     if (!story.captions || !sc.say) return;
-    var words = String(sc.say).split(/\s+/), per = 4, pos = clamp(t / sc.dur) * words.length;
-    var cur = Math.min(words.length - 1, Math.floor(pos)), first = cur - cur % per;
+    var words = String(sc.say).split(/\s+/).filter(Boolean), per = 4, pos = clamp(t / sc.dur) * words.length;
+    var cur = Math.min(words.length - 1, Math.floor(pos));
+    if (sc.wordAt) for (cur = 0; cur < words.length - 1 && sc.wordAt[cur + 1] <= t;) cur++; // synced to the voice
+    var first = cur - cur % per;
     var page = words.slice(first, first + per), size = 36;
     font(size, 700); tracking("", 0);
     var space = g.measureText(" ").width, full = g.measureText(page.join(" ")).width;
@@ -509,5 +511,87 @@ var Player = (function () {
     g.restore();
   }
 
-  return { load: load, ready: ready, draw: draw, duration: duration };
+  function cues(srt) {
+    function sec(h, m, s, ms) { return +h * 3600 + +m * 60 + +s + +(ms + "00").slice(0, 3) / 1000; }
+    var out = [];
+    String(srt).replace(/\r/g, "").split(/\n\s*\n/).forEach(function (block) {
+      var lines = block.split("\n");
+      for (var i = 0; i < lines.length; i++) {
+        var m = /(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)/.exec(lines[i]);
+        if (!m) continue;
+        var text = lines.slice(i + 1).join(" ").replace(/<[^>]*>/g, "").trim();
+        if (text) out.push({ from: sec(m[1], m[2], m[3], m[4]), to: sec(m[5], m[6], m[7], m[8]), text: text });
+        break;
+      }
+    });
+    return out.sort(function (a, b) { return a.from - b.from; });
+  }
+  function words(s) { return String(s || "").split(/\s+/).filter(Boolean); }
+  function bare(w) { return w.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ""); }
+
+  // when each script word is spoken: matching words take the SRT time, the rest sit between their neighbours
+  function align(script, spoken) {
+    var n = script.length, m = spoken.length, i, j, at = new Array(n), hits = 0;
+    var a = script.map(bare), b = spoken.map(function (w) { return bare(w.s); });
+    var best = []; for (i = 0; i <= n; i++) best.push(new Int32Array(m + 1));
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--)
+      best[i][j] = a[i] && a[i] === b[j] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+    for (i = 0, j = 0; i < n && j < m;) {
+      if (a[i] && a[i] === b[j]) { at[i] = spoken[j].t; hits++; i++; j++; }
+      else if (best[i + 1][j] >= best[i][j + 1]) i++; else j++;
+    }
+    var share = n ? hits / n : 0;
+    // hardly anything matches (other alphabet, say): spread the script evenly over the spoken words
+    if (share < .3) at = script.map(function (w, k) { return spoken[Math.floor(k * m / n)].t; });
+    var end = spoken[m - 1].end;
+    for (i = 0; i < n; i++) {
+      if (at[i] !== undefined) continue;
+      for (j = i; j < n && at[j] === undefined; j++);
+      var lo = i ? at[i - 1] : spoken[0].t, hi = j < n ? at[j] : end;
+      for (var k = i; k < j; k++) at[k] = lo + (hi - lo) * (k - i + (i ? 1 : 0)) / (j - i + (i ? 1 : 0));
+    }
+    return { at: at, share: share };
+  }
+
+  // element times were written for the old length; squeeze them when a scene gets shorter
+  function squeeze(els, k) {
+    (els || []).forEach(function (e) {
+      if (!e) return;
+      ["at", "until", "sweep"].forEach(function (p) { if (typeof e[p] === "number") e[p] *= k; });
+      (e.keys || []).forEach(function (key) { key.t *= k; });
+      squeeze(e.els, k);
+    });
+  }
+
+  // a copy of the story whose scenes follow the voice. length: audio seconds, if known
+  function retime(source, srt, length) {
+    var s = JSON.parse(JSON.stringify(source)), list = cues(srt), spoken = [];
+    if (!list.length) throw new Error("SRT te kono line pai nai");
+    list.forEach(function (c) {
+      var w = words(c.text), chars = w.join("").length || 1, done = 0;
+      w.forEach(function (x) {
+        var t = c.from + (c.to - c.from) * done / chars; done += x.length;
+        spoken.push({ s: x, t: t, end: c.from + (c.to - c.from) * done / chars });
+      });
+    });
+    var script = [], first = s.scenes.map(function (sc) { var i = script.length; script.push.apply(script, words(sc.say)); return i; });
+    if (!script.length) throw new Error("story te kono line nai");
+    var m = align(script, spoken);
+    function frame(t) { return Math.round(t * 30) / 30; }
+    var starts = [], MIN = .5;
+    s.scenes.forEach(function (sc, i) {
+      var t = !i ? 0 : words(sc.say).length ? m.at[first[i]] - .08 : first[i] < script.length ? (starts[i - 1] + m.at[first[i]]) / 2 : list[list.length - 1].to;
+      starts.push(i ? Math.max(frame(t), starts[i - 1] + MIN) : 0);
+    });
+    var end = Math.max(frame(Math.max(list[list.length - 1].to + .3, length || 0)), starts[starts.length - 1] + MIN);
+    s.scenes.forEach(function (sc, i) {
+      var dur = frame((i + 1 < starts.length ? starts[i + 1] : end) - starts[i]);
+      if (dur < sc.dur) squeeze(sc.els, dur / sc.dur);
+      sc.dur = dur;
+      sc.wordAt = words(sc.say).map(function (w, k) { return Math.max(0, m.at[first[i] + k] - starts[i]); });
+    });
+    return { story: s, share: m.share };
+  }
+
+  return { retime: retime, load: load, ready: ready, draw: draw, duration: duration };
 })();

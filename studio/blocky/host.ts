@@ -37,7 +37,9 @@ function build(story: any) {
     const who = Math.max(0, list.findIndex((a: any) => a.id === sc.who));
     const speaks = list.some((a: any) => a.id === sc.who), words = String(sc.say || "").split(/\s+/).filter(Boolean);
     const talk: [number, number][] = words.map((_, k) => {
-      const from = Math.round((k * frames) / words.length), to = Math.round(((k + 1) * frames) / words.length);
+      // wordAt comes from the SRT sync; without it words are spread evenly
+      const at = sc.wordAt, from = Math.round(at ? at[k] * FPS : (k * frames) / words.length);
+      const to = Math.round(at && k + 1 < at.length ? at[k + 1] * FPS : ((k + 1) * frames) / words.length);
       return [from, Math.max(from + 1, to - 2)];
     });
     const actors = list.map((a: any, k: number) => {

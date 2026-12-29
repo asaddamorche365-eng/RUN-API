@@ -5,6 +5,7 @@ android {
     defaultConfig {
         applicationId 'com.zcode.app'
         minSdk 29
+        testInstrumentationRunner 'com.zcode.app.StudioCheck'
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
         versionName "1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
