@@ -5,8 +5,10 @@ The user writes posts on X (project promotion, news, tips, anything). Everyone p
 message as an animation. He pastes a post, the app makes the animation with his API key.
 
 ## User flow
-1. Paste the post (optional: screenshot, extra notes). Pick a model.
-2. AI reads it, searches the web when a project, logo or fact is needed, and returns `story.json` + the voice text.
+1. Paste the post (optional: screenshot). Pick a model.
+2. AI reads it (web search when needed), picks the style that suits it best and writes the script. Styles are open:
+   character story, funny/chaotic/deep, blocky game-world story, anime drama, conversation, casual project talk, promo...
+   The user presses Continue, or says what to change. Only after Continue does the AI return `story.json`.
 3. User makes the voice in ElevenLabs from that text and gets an SRT.
 4. User adds the audio + SRT of this video in the app. Every video has its own files.
 5. App syncs scenes to the SRT and exports an MP4.
@@ -14,6 +16,8 @@ message as an animation. He pastes a post, the app makes the animation with his 
 The app always shows tokens used and the approximate cost.
 
 ## Rules from the user
+- Videos should be characters + story that are fun to watch (Roblox-style story shorts are a reference for the feel,
+  not a template to copy).
 - He talks in Banglish; app messages are short Banglish. He works only from a phone.
 - Animation must suit any kind of post and be creative. Two videos should not look alike.
 - No example stories: the user does not want them, because AIs copy them.

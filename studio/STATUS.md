@@ -2,7 +2,7 @@
 - [x] Step 0: plan and skill
 - [x] Step 1: player and Studio screen
 - [x] Step 2: premium renderer (code done; **user's "premium" approval pending, ask before step 3**)
-- [ ] Step 3: AI generation
+- [ ] Step 3: AI generation (code done, tested with a fake API; needs a run on the phone with a real key)
 - [ ] Step 4: voice, sync, MP4
 - [ ] Step 5: 3D blocky style
 - [ ] Step 6: more providers, review, sounds
@@ -18,3 +18,7 @@
 - Fonts (OFL, licences beside them): Anek Bangla, Baloo Da 2, Sora; in `assets/studio/fonts/`. Bangla checked.
 - `studio/tools/render.py story.json out [30]` renders check frames or a clip.
 - Headless desktop draw time: median 22 ms, p95 29 ms per frame. Not yet tried on a phone.
+- Step 3: `make.js` (post -> style+script -> Continue/change -> story.json, one auto-fix, projects, cost),
+  `StudioActivity` does the network (Responses API, streaming, logo download). Run `studio/tools/skill.py` after editing skill/*.md.
+- Characters are only 2D groups for now. User has not approved the step 2 look; he asked for character stories,
+  so ask whether step 5 (3D blocky characters) should come before step 4.

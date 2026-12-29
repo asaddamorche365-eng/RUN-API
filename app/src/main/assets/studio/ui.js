@@ -7,6 +7,7 @@
     $("seek").value = Math.round(now / total * 1000);
     $("time").textContent = now.toFixed(1) + "/" + total.toFixed(1) + "s";
   }
+  window.openStory = open;
   function open(story) {
     var previous = total;
     try { total = Player.load($("c"), story); now = 0; playing = false; $("play").textContent = "▶"; $("msg").textContent = ""; show(); Player.ready().then(show); }
@@ -26,6 +27,6 @@
   $("load").onclick = function () {
     try { open(JSON.parse($("json").value)); } catch (e) { $("msg").textContent = "JSON vul: " + e.message; }
   };
-  $("msg").textContent = "story.json paste kore chalao";
+  $("msg").textContent = "";
   requestAnimationFrame(frame);
 })();

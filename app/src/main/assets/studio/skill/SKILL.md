@@ -21,9 +21,14 @@ Input: a post (any topic), maybe a screenshot and notes. Output: `story.json` (s
 - One focal point per scene. Big type (44 px or more for anything that must be read), 40 px side margins,
   keep the bottom 150 px for captions.
 - Vary layout, entrance and transition from scene to scene.
-- Pick palette, backdrop and font for this subject. Do not reuse the colours or layout of the examples.
+- Pick palette, backdrop and font for this subject. Do not reuse one look for every video.
 - Reward, ranking or price data is shown as animation (count up, bars, race), not a static table.
 - Never draw copyrighted characters; invent your own. Use a logo only for the project the post is about.
+
+## Characters and story
+When there is an approved plan, follow it. Show its characters as original blocky figures built from `group`
+(head, face, body, arms, legs), give each a clear look, keep it in every scene with the same `id`, and animate
+arms, face and position with `keys` so they act out each line.
 
 ## Premium look (required)
 The video must look like a paid motion-design studio made it. A viewer should stop because of how it looks.
