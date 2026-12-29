@@ -1,0 +1,186 @@
+{
+ "v": 1,
+ "title": "Writing contest race",
+ "palette": {
+  "bg": "#fff3e2",
+  "bg2": "#ffd9b0",
+  "ink": "#2a1a12",
+  "accent": "#e4572e",
+  "accent2": "#17877b"
+ },
+ "backdrop": "rays",
+ "font": "sans",
+ "captions": true,
+ "scenes": [
+  {
+   "dur": 2.5,
+   "say": "Three writers will get paid for their words.",
+   "els": [
+    {
+     "type": "emoji",
+     "x": 360,
+     "y": 400,
+     "text": "✍️",
+     "size": 240,
+     "loop": "shake",
+     "in": "pop"
+    },
+    {
+     "type": "text",
+     "text": "Writers wanted",
+     "x": 360,
+     "y": 650,
+     "size": 76,
+     "in": "slam",
+     "at": 0.4
+    }
+   ]
+  },
+  {
+   "dur": 4,
+   "say": "Nine hundred, six hundred, and three hundred dollars.",
+   "transition": "wipe",
+   "els": [
+    {
+     "type": "text",
+     "text": "The prize race",
+     "x": 360,
+     "y": 150,
+     "size": 60
+    },
+    {
+     "type": "text",
+     "text": "1st",
+     "x": 90,
+     "y": 330,
+     "size": 48,
+     "at": 0.0,
+     "in": "left"
+    },
+    {
+     "type": "rect",
+     "x": 410.0,
+     "y": 330,
+     "w": 520,
+     "h": 90,
+     "r": 14,
+     "color": "accent",
+     "at": 0.0,
+     "in": "left"
+    },
+    {
+     "type": "number",
+     "x": 410.0,
+     "y": 330,
+     "from": 0,
+     "to": 900,
+     "secs": 1.6,
+     "prefix": "$",
+     "size": 46,
+     "color": "bg",
+     "at": 0.0
+    },
+    {
+     "type": "text",
+     "text": "2nd",
+     "x": 90,
+     "y": 500,
+     "size": 48,
+     "at": 0.25,
+     "in": "left"
+    },
+    {
+     "type": "rect",
+     "x": 335.0,
+     "y": 500,
+     "w": 370,
+     "h": 90,
+     "r": 14,
+     "color": "accent2",
+     "at": 0.25,
+     "in": "left"
+    },
+    {
+     "type": "number",
+     "x": 335.0,
+     "y": 500,
+     "from": 0,
+     "to": 600,
+     "secs": 1.6,
+     "prefix": "$",
+     "size": 46,
+     "color": "bg",
+     "at": 0.25
+    },
+    {
+     "type": "text",
+     "text": "3rd",
+     "x": 90,
+     "y": 670,
+     "size": 48,
+     "at": 0.5,
+     "in": "left"
+    },
+    {
+     "type": "rect",
+     "x": 260.0,
+     "y": 670,
+     "w": 220,
+     "h": 90,
+     "r": 14,
+     "color": "ink",
+     "at": 0.5,
+     "in": "left"
+    },
+    {
+     "type": "number",
+     "x": 260.0,
+     "y": 670,
+     "from": 0,
+     "to": 300,
+     "secs": 1.6,
+     "prefix": "$",
+     "size": 46,
+     "color": "bg",
+     "at": 0.5
+    }
+   ]
+  },
+  {
+   "dur": 2.5,
+   "say": "You have four weeks. Start writing.",
+   "transition": "slide",
+   "els": [
+    {
+     "type": "number",
+     "x": 360,
+     "y": 380,
+     "from": 0,
+     "to": 4,
+     "secs": 1,
+     "size": 260,
+     "color": "accent"
+    },
+    {
+     "type": "text",
+     "text": "WEEKS",
+     "x": 360,
+     "y": 560,
+     "size": 72
+    },
+    {
+     "type": "line",
+     "x": 120,
+     "y": 690,
+     "x2": 480,
+     "y2": 0,
+     "stroke": 12,
+     "arrow": true,
+     "color": "accent2",
+     "at": 0.6,
+     "in": "draw"
+    }
+   ]
+  }
+ ]
+}

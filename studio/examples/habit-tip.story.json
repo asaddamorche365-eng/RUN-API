@@ -1,0 +1,254 @@
+{
+ "v": 1,
+ "title": "One line before sleep",
+ "palette": {
+  "bg": "#141a3c",
+  "bg2": "#2b2f6b",
+  "ink": "#f5f2e8",
+  "accent": "#ffc857",
+  "accent2": "#7ee8d2"
+ },
+ "backdrop": "stars",
+ "font": "round",
+ "captions": true,
+ "scenes": [
+  {
+   "dur": 3,
+   "say": "Every morning, your brain asks the same question.",
+   "els": [
+    {
+     "type": "group",
+     "x": 360,
+     "y": 560,
+     "els": [
+      {
+       "type": "rect",
+       "x": 0,
+       "y": 0,
+       "w": 170,
+       "h": 150,
+       "r": 28,
+       "color": "accent"
+      },
+      {
+       "type": "circle",
+       "x": -38,
+       "y": -14,
+       "r": 16,
+       "color": "bg"
+      },
+      {
+       "type": "circle",
+       "x": 38,
+       "y": -14,
+       "r": 16,
+       "color": "bg"
+      },
+      {
+       "type": "rect",
+       "x": 0,
+       "y": 38,
+       "w": 70,
+       "h": 14,
+       "r": 7,
+       "color": "bg"
+      },
+      {
+       "type": "line",
+       "x": 0,
+       "y": -75,
+       "x2": 0,
+       "y2": -45,
+       "stroke": 8,
+       "color": "accent"
+      },
+      {
+       "type": "circle",
+       "x": 0,
+       "y": -130,
+       "r": 14,
+       "color": "accent2",
+       "loop": "pulse"
+      }
+     ],
+     "loop": "float"
+    },
+    {
+     "type": "text",
+     "text": "?",
+     "x": 510,
+     "y": 370,
+     "size": 130,
+     "color": "accent2",
+     "at": 0.8,
+     "in": "slam"
+    },
+    {
+     "type": "text",
+     "text": "What do I do first?",
+     "x": 360,
+     "y": 190,
+     "size": 52,
+     "w": 600,
+     "in": "type"
+    }
+   ]
+  },
+  {
+   "dur": 3,
+   "say": "Answer it tonight, in one line.",
+   "transition": "slide",
+   "els": [
+    {
+     "type": "rect",
+     "x": 360,
+     "y": 430,
+     "w": 500,
+     "h": 330,
+     "r": 24,
+     "color": "ink",
+     "in": "rise"
+    },
+    {
+     "type": "text",
+     "text": "TOMORROW",
+     "x": 360,
+     "y": 320,
+     "size": 40,
+     "color": "bg2"
+    },
+    {
+     "type": "line",
+     "x": 170,
+     "y": 370,
+     "x2": 380,
+     "y2": 0,
+     "stroke": 4,
+     "color": "bg2",
+     "at": 0.3,
+     "in": "draw"
+    },
+    {
+     "type": "text",
+     "text": "Send that one email",
+     "x": 360,
+     "y": 450,
+     "size": 44,
+     "color": "bg",
+     "at": 0.8,
+     "in": "type"
+    },
+    {
+     "type": "emoji",
+     "x": 590,
+     "y": 650,
+     "text": "🌙",
+     "size": 110,
+     "loop": "float"
+    }
+   ]
+  },
+  {
+   "dur": 3,
+   "say": "Then wake up and just start.",
+   "transition": "zoom",
+   "els": [
+    {
+     "type": "circle",
+     "x": 360,
+     "y": 900,
+     "r": 200,
+     "color": "accent",
+     "keys": [
+      {
+       "t": 0,
+       "y": 980
+      },
+      {
+       "t": 2,
+       "y": 520,
+       "ease": "out"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 360,
+     "y": 520,
+     "els": [
+      {
+       "type": "rect",
+       "x": 0,
+       "y": 0,
+       "w": 170,
+       "h": 150,
+       "r": 28,
+       "color": "accent"
+      },
+      {
+       "type": "circle",
+       "x": -38,
+       "y": -14,
+       "r": 16,
+       "color": "bg"
+      },
+      {
+       "type": "circle",
+       "x": 38,
+       "y": -14,
+       "r": 16,
+       "color": "bg"
+      },
+      {
+       "type": "rect",
+       "x": 0,
+       "y": 38,
+       "w": 70,
+       "h": 14,
+       "r": 7,
+       "color": "bg"
+      },
+      {
+       "type": "line",
+       "x": 0,
+       "y": -75,
+       "x2": 0,
+       "y2": -45,
+       "stroke": 8,
+       "color": "accent"
+      },
+      {
+       "type": "circle",
+       "x": 0,
+       "y": -130,
+       "r": 14,
+       "color": "accent2",
+       "loop": "pulse"
+      }
+     ],
+     "keys": [
+      {
+       "t": 0,
+       "scale": 0.6
+      },
+      {
+       "t": 1.2,
+       "scale": 1.2,
+       "ease": "back"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "text": "Just start.",
+     "x": 360,
+     "y": 200,
+     "size": 90,
+     "at": 0.9,
+     "color": "accent2",
+     "in": "slam"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,196 @@
+{
+ "v": 1,
+ "title": "Too many tabs",
+ "palette": {
+  "bg": "#f4f4f0",
+  "bg2": "#e2e2da",
+  "ink": "#111111",
+  "accent": "#2f5bff",
+  "accent2": "#ff4f79"
+ },
+ "backdrop": "grid",
+ "font": "mono",
+ "captions": true,
+ "scenes": [
+  {
+   "dur": 3,
+   "say": "Your task is in one app, your note in another, your file somewhere else.",
+   "els": [
+    {
+     "type": "group",
+     "x": 170,
+     "y": 260,
+     "rot": -8,
+     "els": [
+      {
+       "type": "rect",
+       "x": 0,
+       "y": 0,
+       "w": 220,
+       "h": 150,
+       "r": 12,
+       "color": "accent"
+      },
+      {
+       "type": "text",
+       "text": "tasks",
+       "x": 0,
+       "y": 0,
+       "size": 44,
+       "color": "bg"
+      }
+     ],
+     "loop": "float",
+     "in": "left"
+    },
+    {
+     "type": "group",
+     "x": 540,
+     "y": 400,
+     "rot": 7,
+     "els": [
+      {
+       "type": "rect",
+       "x": 0,
+       "y": 0,
+       "w": 220,
+       "h": 150,
+       "r": 12,
+       "color": "accent2"
+      },
+      {
+       "type": "text",
+       "text": "notes",
+       "x": 0,
+       "y": 0,
+       "size": 44,
+       "color": "bg"
+      }
+     ],
+     "loop": "float",
+     "at": 0.5,
+     "in": "right"
+    },
+    {
+     "type": "group",
+     "x": 260,
+     "y": 610,
+     "rot": 4,
+     "els": [
+      {
+       "type": "rect",
+       "x": 0,
+       "y": 0,
+       "w": 220,
+       "h": 150,
+       "r": 12,
+       "color": "ink"
+      },
+      {
+       "type": "text",
+       "text": "files",
+       "x": 0,
+       "y": 0,
+       "size": 44,
+       "color": "bg"
+      }
+     ],
+     "loop": "float",
+     "at": 1,
+     "in": "rise"
+    }
+   ]
+  },
+  {
+   "dur": 3,
+   "say": "Bring them together and the searching stops.",
+   "transition": "fade",
+   "els": [
+    {
+     "type": "circle",
+     "x": 360,
+     "y": 450,
+     "r": 190,
+     "stroke": 10,
+     "color": "ink",
+     "in": "draw"
+    },
+    {
+     "type": "rect",
+     "x": 360,
+     "y": 450,
+     "w": 90,
+     "h": 90,
+     "r": 12,
+     "color": "accent",
+     "keys": [
+      {
+       "t": 0,
+       "x": 80,
+       "y": 200
+      },
+      {
+       "t": 1.2,
+       "x": 310,
+       "y": 420,
+       "ease": "back"
+      }
+     ]
+    },
+    {
+     "type": "rect",
+     "x": 360,
+     "y": 450,
+     "w": 90,
+     "h": 90,
+     "r": 12,
+     "color": "accent2",
+     "keys": [
+      {
+       "t": 0,
+       "x": 650,
+       "y": 260
+      },
+      {
+       "t": 1.4,
+       "x": 410,
+       "y": 420,
+       "ease": "back"
+      }
+     ]
+    },
+    {
+     "type": "rect",
+     "x": 360,
+     "y": 450,
+     "w": 90,
+     "h": 90,
+     "r": 12,
+     "color": "ink",
+     "keys": [
+      {
+       "t": 0,
+       "x": 120,
+       "y": 760
+      },
+      {
+       "t": 1.6,
+       "x": 360,
+       "y": 500,
+       "ease": "back"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "text": "One place.",
+     "x": 360,
+     "y": 760,
+     "size": 80,
+     "at": 1.7,
+     "in": "slam"
+    }
+   ]
+  }
+ ]
+}
