@@ -1,5 +1,5 @@
 # Status
-- [x] Step 0: plan, skill, examples
+- [x] Step 0: plan and skill
 - [x] Step 1: player and Studio screen
 - [ ] Step 2: premium renderer (next)
 - [ ] Step 3: AI generation
