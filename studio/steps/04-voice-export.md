@@ -1,4 +1,4 @@
-# Step 3 — voice, sync, MP4
+# Step 4 — voice, sync, MP4
 - Show the voice text with copy. Import audio and SRT with the system file picker.
 - Match each scene's `say` to SRT cues and set scene durations (`Player.retime`).
 - Export MP4: frames from the player, H.264 + AAC with MediaCodec/MediaMuxer, save to Downloads.

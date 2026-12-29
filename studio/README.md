@@ -14,6 +14,5 @@ Work only on branch `motion-studio`. Do not open or reuse the branch `animation-
 | `PLAN.md` | goal, user rules, architecture |
 | `STATUS.md` | progress |
 | `steps/` | one file per step, each with its done-check |
-| `examples/` | sample post → story pairs (format only, never a style to copy) |
 | `reference/blocky-3d-story-video/` | the user's original 3D story skill (desktop: Node + Remotion) |
 | `../app/src/main/assets/studio/` | player, and the upgraded skill shipped inside the APK |

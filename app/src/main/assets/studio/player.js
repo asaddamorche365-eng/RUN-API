@@ -164,9 +164,6 @@ var Player = (function () {
       g.beginPath();
       e.points.forEach(function (q) { g.lineTo(q[0], q[1]); });
       g.closePath(); paint(e);
-    } else if (e.type === "emoji") {
-      g.font = size + "px sans-serif";
-      g.fillText(e.text, 0, 0);
     } else if (e.type === "image") {
       var im = pics[e.src];
       if (im && im.complete && im.naturalWidth) g.drawImage(im, -w / 2, -h / 2, w, h);

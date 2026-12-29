@@ -18,7 +18,6 @@ ELEMENT: `type`, `x`, `y` (its centre), optional `color` (a palette name or #hex
 | `circle` | `r`, `stroke` |
 | `line` | `x2`, `y2` (relative to x,y), `stroke`, `arrow` |
 | `poly` | `points` [[x,y]...] relative, `stroke` |
-| `emoji` | `text`, `size` |
 | `image` | `src` (key of images), `w`, `h` |
 | `group` | `els` (positions relative to the group); use it to build characters and objects and move them as one |
 

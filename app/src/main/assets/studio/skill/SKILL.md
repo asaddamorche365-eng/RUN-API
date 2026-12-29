@@ -25,5 +25,14 @@ Input: a post (any topic), maybe a screenshot and notes. Output: `story.json` (s
 - Reward, ranking or price data is shown as animation (count up, bars, race), not a static table.
 - Never draw copyrighted characters; invent your own. Use a logo only for the project the post is about.
 
+## Premium look (required)
+The video must look like a paid motion-design studio made it. A viewer should stop because of how it looks.
+- No emoji, no clip art, no flat clip-style mascots, no plain boxes on a plain background.
+- Depth: layered background, midground and foreground moving at different speeds; soft shadows, glow, gradients.
+- Motion: eased, overlapping and staggered; a slow camera push on every scene; transitions that carry an object across.
+- Type: large, tight, clear hierarchy; words arrive in time with the voice.
+- Restraint: one or two accent colours, generous space, one hero object per scene drawn with real detail.
+- If it looks like a slide with shapes on it, redo it.
+
 ## Answer
 Only one JSON object, no commentary. The voice text is the `say` fields in order.

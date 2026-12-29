@@ -16,7 +16,8 @@ The app always shows tokens used and the approximate cost.
 ## Rules from the user
 - He talks in Banglish; app messages are short Banglish. He works only from a phone.
 - Animation must suit any kind of post and be creative. Two videos should not look alike.
-- Examples never use a real project name, and are never a template to imitate.
+- No example stories: the user does not want them, because AIs copy them.
+- Premium look is required (see "Premium look" in the skill). The first test videos (flat shapes, emoji) were rejected as cheap.
 - Big work is split into steps; after each step: commit, update `STATUS.md`, stop.
 
 ## Design
