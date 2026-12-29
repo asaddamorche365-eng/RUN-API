@@ -1,0 +1,23 @@
+1
+00:00:00,000 --> 00:00:02,600
+Lots of data, and still the wrong decision?
+
+2
+00:00:02,800 --> 00:00:06,400
+That is the problem Cognie, from CereBree, is trying to solve.
+
+3
+00:00:06,600 --> 00:00:11,800
+It connects information across business relationships and understands the context behind a question.
+
+4
+00:00:12,000 --> 00:00:15,400
+And there is a seventy thousand dollar reward pool in CRX,
+
+5
+00:00:15,500 --> 00:00:18,600
+for the top three hundred contributors over eight weeks.
+
+6
+00:00:18,800 --> 00:00:21,000
+Check out CereBree and join in.

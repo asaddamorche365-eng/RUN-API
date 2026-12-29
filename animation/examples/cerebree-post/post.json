@@ -1,0 +1,11 @@
+{"width":1080,"height":1350,
+ "author":{"name":"ZEN","handle":"@Z3NITSUxZz"},
+ "brand":{"name":"CereBree","logo":"assets/logo.png","colour":"#19c58a"},
+ "sources":[],
+ "scenes":[
+  {"lines":[1,1],"template":"headline","set":"townStreet","avatar":"shrugOut","data":{"text":"Plenty of data.","accent":"Wrong decision?"}},
+  {"lines":[2,2],"template":"logo_reveal","set":"townStreet","avatar":"pointUp","data":{"caption":"Cognie by CereBree"}},
+  {"lines":[3,3],"template":"points","set":"townStreet","avatar":"reachForward","data":{"items":["Connects information","Across relationships","Understands context"]}},
+  {"lines":[4,5],"template":"table","set":"townStreet","avatar":"armsUp","data":{"columns":["Rank","Per creator"],"rows":[["1","$5,000"],["2","$4,000"],["3","$3,000"],["4-10","$1,000"],["11-25","$500"],["26-300","$100-$340"]],"highlight":0}},
+  {"lines":[6,6],"template":"cta","set":"townStreet","avatar":"wave","data":{"text":"Join the campaign","handle":"@Cere_Bree"}}
+ ]}
