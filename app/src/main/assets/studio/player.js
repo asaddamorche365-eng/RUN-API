@@ -39,7 +39,7 @@ var Player = (function () {
     if (!s || !Array.isArray(s.scenes) || !s.scenes.length) throw new Error("scenes nai");
     s.scenes.forEach(function (sc, i) {
       if (!(sc.dur > 0)) throw new Error("scene " + (i + 1) + ": dur nai");
-      if (!Array.isArray(sc.els)) throw new Error("scene " + (i + 1) + ": els nai");
+      if (s.mode !== "3d" && !Array.isArray(sc.els)) throw new Error("scene " + (i + 1) + ": els nai");
     });
     s.palette = Object.assign({ bg: "#07080f", bg2: "#141633", ink: "#f5f6ff", accent: "#7c5cff", accent2: "#2fe6c8" }, s.palette);
     return s;
@@ -60,6 +60,7 @@ var Player = (function () {
     if (document.fonts) ["StudioAnek", "StudioSora", "StudioBaloo"].forEach(function (f) {
       waits.push(document.fonts.load("700 40px " + f, "Aঅ").catch(function () {}));
     });
+    if (story.mode === "3d") window.Blocky.load(story);
     return duration();
   }
 
@@ -421,12 +422,23 @@ var Player = (function () {
     g.restore();
   }
 
+  function logo(sc) {
+    var im = sc.logo && pics.logo;
+    if (!im || !im.complete || !im.naturalWidth) return;
+    var k = 150 / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+    g.drawImage(im, (W - w) / 2, 60, w, h);
+  }
+
   function draw(time) {
     var i = 0, t = Math.max(0, Math.min(time, duration() - .001));
     while (t >= story.scenes[i].dur) t -= story.scenes[i++].dur;
     var sc = story.scenes[i], prev = story.scenes[i - 1], kind = sc.transition || "fade";
     var p = prev && kind !== "cut" ? EASE.inout(clamp(t / TRANS)) : 1;
     g.save(); g.clearRect(0, 0, W, H);
+    if (story.mode === "3d") {
+      g.drawImage(window.Blocky.frame(Math.max(0, Math.min(time, duration() - .001))), 0, 0, W, H);
+      logo(sc); caption(sc, t); g.restore(); return;
+    }
     backdrop(time);
     if (p < 1) {
       g.save();
@@ -452,6 +464,7 @@ var Player = (function () {
     } else scene(sc, t, prev);
     g.restore();
     finish(time);
+    logo(sc);
     caption(sc, t);
     g.restore();
   }

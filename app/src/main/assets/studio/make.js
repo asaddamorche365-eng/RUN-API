@@ -3,10 +3,10 @@ var Studio = (function () {
   var $ = function (id) { return document.getElementById(id); };
   // USD per 1M tokens in / out (PLAN.md, seen 2026-12-29); search is per 1000 calls
   var MODELS = { "gpt-6.3-astra": [8, 40], "gpt-6.2-sol": [2, 10], "gpt-6-luna": [.1, .5] }, SEARCH = 10;
-  var waiting = {}, seq = 0, shot = "", plan = null, project = null, used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 };
+  var waiting = {}, seq = 0, shot = "", logo = "", plan = null, project = null, used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 };
 
   var PLANNER = "You are the director of short vertical videos made from a social post.\n" +
-    "Read the post (and screenshot). Search the web only for facts you need about a named project or product. " +
+    "Read the post (and screenshot). " +
     "Then pick the ONE style that makes this post most fun to watch. Possibilities, not a limit: character story with a twist, " +
     "funny or chaotic skit, blocky game-world story (\"in this town there is one strange rule\"), anime drama, two friends talking, " +
     "casual sloppy rant about the project, deep emotional story, straight promotion, anything better.\n" +
@@ -15,7 +15,8 @@ var Studio = (function () {
     "(Banglish stays Banglish). 15 to 45 seconds.\n" +
     "Answer with only one JSON object: {\"style\":\"\",\"why\":\"one short Banglish sentence\",\"title\":\"\"," +
     "\"characters\":[{\"name\":\"\",\"look\":\"\"}],\"lines\":[{\"who\":\"name or narrator\",\"text\":\"\",\"action\":\"what we see\"}]," +
-    "\"sources\":[\"url\"]}";
+    "\"sources\":[\"url\"],\"needs\":[\"Banglish: a logo or fact you still need from the user\"]}\n" +
+    "needs is empty unless something would really improve the video. Never guess a missing fact.";
 
   function reply(id, ok, text) {
     var w = waiting[id]; delete waiting[id];
@@ -76,6 +77,7 @@ var Studio = (function () {
     $("plan").textContent = "Style: " + plan.style + "\n" + (plan.why || "") + "\n\n" + plan.title +
       (cast.length ? "\n\n" + cast.join("\n") : "") + "\n\n" + lines.join("\n") +
       (plan.sources && plan.sources.length ? "\n\nSource:\n" + plan.sources.join("\n") : "");
+    $("needs").textContent = (plan.needs || []).length ? "Ei gula lagbe (dile bhalo hoy):\n• " + plan.needs.join("\n• ") : "";
     $("review").hidden = false;
   }
 
@@ -85,7 +87,10 @@ var Studio = (function () {
     run(function () {
       var input = "POST:\n" + post;
       if (change) input += "\n\nCURRENT PLAN:\n" + JSON.stringify(plan) + "\n\nUSER WANTS THIS CHANGED (keep the rest):\n" + change;
-      return ask(PLANNER, input, true).then(function (s) {
+      var on = $("search").checked;
+      var rule = on ? "Search only for facts you need about a named project or product."
+        : "Web search is OFF. Ask the user in needs for every fact you lack; do not invent it.";
+      return ask(PLANNER + "\n" + rule, input, on).then(function (s) {
         var next = parse(s);
         if (!next.style || !Array.isArray(next.lines) || !next.lines.length) throw new Error("script pai nai, abar try koro");
         plan = next; showPlan(); $("note").value = "";
@@ -112,13 +117,13 @@ var Studio = (function () {
   function animate() {
     run(function () {
       var skill;
-      return Promise.resolve(window.SKILL).then(function (s) {
+      return Promise.resolve($("mode").value === "3d" ? window.SKILL3D : window.SKILL).then(function (s) {
         skill = s;
         var input = "POST:\n" + $("post").value.trim() + "\n\nAPPROVED PLAN (follow its style, characters and lines):\n" + JSON.stringify(plan) +
-          "\n\nimages values may be https URLs of official logos found in the sources; the app downloads them.";
+          (logo ? "\n\nThe user gave a logo (images key \"logo\"): show it where it fits; in a 3d story set \"logo\":true on those scenes." : "");
         return ask(skill, input, false);
       }).then(function (answer) {
-        function load(s) { var story = parse(s); verify(story); return story; }
+        function load(s) { var story = parse(s); if (logo) (story.images = story.images || {}).logo = logo; verify(story); return story; }
         try { return load(answer); } catch (e) {
           progress("Ekta vul ache, thik korchi...");
           return ask(skill, "This story.json failed with: " + e.message + "\nReturn the whole corrected JSON only.\n\n" + answer, false).then(load);
@@ -154,9 +159,26 @@ var Studio = (function () {
     r.readAsDataURL(file);
   }
 
+  function pickLogo(file) {
+    if (!file) { logo = ""; return; }
+    var img = new Image(), r = new FileReader();
+    img.onload = function () {
+      var k = Math.min(1, 400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      logo = c.toDataURL("image/png");
+      progress("Logo nilam");
+    };
+    r.onload = function () { img.src = r.result; };
+    r.readAsDataURL(file);
+  }
+
   if (window.Native) {
+    $("search").checked = localStorage.getItem("search") !== "off";
+    $("search").onchange = function () { localStorage.setItem("search", this.checked ? "on" : "off"); };
+    $("logo").onchange = function () { pickLogo(this.files[0]); };
     Object.keys(MODELS).forEach(function (m) { var o = document.createElement("option"); o.value = m; o.textContent = m + "  $" + MODELS[m][0] + "/" + MODELS[m][1]; $("model").appendChild(o); });
-    $("go").onclick = function () { project = null; used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 }; direct(""); };
+    $("go").onclick = function () { project = null; logo = ""; $("logo").value = ""; used = { input: 0, cached: 0, output: 0, searches: 0, cost: 0 }; direct(""); };
     $("change").onclick = function () { var n = $("note").value.trim(); if (n) direct(n); else progress("Ki bodlabo lekho"); };
     $("yes").onclick = animate;
     $("shot").onchange = function () { pick(this.files[0]); };

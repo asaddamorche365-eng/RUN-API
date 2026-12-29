@@ -4,7 +4,7 @@
 - [x] Step 2: premium renderer (code done; **user's "premium" approval pending, ask before step 3**)
 - [ ] Step 3: AI generation (code done, tested with a fake API; needs a run on the phone with a real key)
 - [ ] Step 4: voice, sync, MP4
-- [ ] Step 5: 3D blocky style
+- [ ] Step 5: 3D blocky style (preview done; export comes with step 4; not tried on a phone)
 - [ ] Step 6: more providers, review, sounds
 
 ## Notes
@@ -22,3 +22,7 @@
   `StudioActivity` does the network (Responses API, streaming, logo download). Run `studio/tools/skill.py` after editing skill/*.md.
 - Characters are only 2D groups for now. User has not approved the step 2 look; he asked for character stories,
   so ask whether step 5 (3D blocky characters) should come before step 4.
+- Added: web search on/off; the plan lists `needs` (facts or logo the user can supply); logo upload.
+- Step 5: `studio/blocky/host.ts` turns a `"mode":"3d"` story (skill/story3d.md) into the reference engine's shots;
+  CI bundles it to `assets/studio/blocky.js` (not committed). Motion blur off, 540x720.
+  Next: step 4 (voice, SRT sync, MP4 export) for both styles.

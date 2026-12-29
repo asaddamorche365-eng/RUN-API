@@ -14,20 +14,24 @@ textarea{width:100%;box-sizing:border-box;height:110px;margin-top:10px;backgroun
 #msg{color:#ff8a8a;font-size:13px;margin-top:6px}
 button.main{background:#7c5cff;flex:1} button:disabled{opacity:.4} select{flex:1;min-width:0}
 pre{white-space:pre-wrap;word-break:break-word;background:#111117;border-radius:10px;padding:10px;font:14px/1.5 sans-serif}
-#status{margin-top:8px;font-size:14px;color:#2fe6c8} #usage{margin-top:8px;font-size:12px;color:#8a8a99} summary{margin-top:14px;color:#8a8a99}
+#needs:not(:empty){background:#2a2210;border-radius:10px;padding:10px;font-size:14px;white-space:pre-wrap} #status{margin-top:8px;font-size:14px;color:#2fe6c8} #usage{margin-top:8px;font-size:12px;color:#8a8a99} summary{margin-top:14px;color:#8a8a99}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="row"><button id="play">▶</button><input id="seek" type="range" min="0" max="1000" value="0"><span id="time"></span></div>
 <div id="msg"></div>
 <textarea id="post" placeholder="Tomar post ta lekho"></textarea>
 <div class="row"><select id="model"></select></div>
+<div class="row"><select id="mode"><option value="3d">3D character</option><option value="2d">2D motion</option></select>
+<label><input id="search" type="checkbox" checked> Web search</label></div>
 <div class="row"><input id="shot" type="file" accept="image/*"></div>
 <div class="row"><button id="go" class="main">✨ Style ar script banao</button></div>
 <div id="status"></div>
 <div id="review" hidden>
 <pre id="plan"></pre>
-<textarea id="note" placeholder="Ki bodlabo? (style, golpo, kono line...)"></textarea>
-<div class="row"><button id="change">Bodlao</button><button id="yes" class="main">Continue ▶ Animation</button></div>
+<div id="needs"></div>
+<div class="row">Logo: <input id="logo" type="file" accept="image/*"></div>
+<textarea id="note" placeholder="Info dao, ba ki bodlabo lekho"></textarea>
+<div class="row"><button id="change">Bodlao / info dao</button><button id="yes" class="main">Continue ▶ Animation</button></div>
 </div>
 <div id="usage"></div>
 <div class="row"><select id="saved"></select></div>
@@ -35,5 +39,5 @@ pre{white-space:pre-wrap;word-break:break-word;background:#111117;border-radius:
 <textarea id="json" placeholder="story.json ekhane paste koro"></textarea>
 <div class="row"><button id="load">Paste kora story chalao</button></div>
 </details>
-<script src="player.js"></script><script src="ui.js"></script><script src="skill.js"></script><script src="make.js"></script>
+<script src="blocky.js"></script><script src="player.js"></script><script src="ui.js"></script><script src="skill.js"></script><script src="make.js"></script>
 </body></html>

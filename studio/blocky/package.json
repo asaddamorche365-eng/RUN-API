@@ -1,0 +1,9 @@
+{
+  "name": "studio-blocky",
+  "private": true,
+  "scripts": {
+    "build": "NODE_PATH=node_modules esbuild host.ts --bundle --minify --format=iife --loader:.json=json --outfile=../../app/src/main/assets/studio/blocky.js"
+  },
+  "dependencies": { "three": "0.187.0", "zod": "3.25.76" },
+  "devDependencies": { "esbuild": "0.25.10" }
+}
