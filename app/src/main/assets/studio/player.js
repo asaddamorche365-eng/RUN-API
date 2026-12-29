@@ -65,11 +65,11 @@ var Player = (function () {
   }
 
   // scene.engine picks three (characters, default), babylon or playcanvas; scene.overlay adds a second engine on top
-  var FXKINDS = { babylon: ["galaxy", "portal", "burst"], playcanvas: ["coins", "tower", "cube"] };
+  var FXKINDS = { babylon: ["galaxy", "portal", "burst"], playcanvas: ["coins", "tower", "cube", "crash"], pixi: ["speedlines", "confetti", "shock"], ogl: ["plasma", "tunnel", "custom"] };
   function fxSpec(o, over) {
     if (!o || !FXKINDS[o.engine]) return null;
     var list = FXKINDS[o.engine], c = [story.palette.accent, story.palette.accent2];
-    return { engine: o.engine, kind: list.indexOf(o.kind) < 0 ? list[0] : o.kind, overlay: over,
+    return { engine: o.engine, kind: list.indexOf(o.kind) < 0 ? list[0] : o.kind, glsl: typeof o.glsl === "string" ? o.glsl : "", overlay: over,
       colors: c.map(function (x, i) { return /^#[0-9a-f]{6}$/i.test(x) ? x : ["#7c5cff", "#2fe6c8"][i]; }),
       values: Array.isArray(o.values) ? o.values.map(Number).filter(isFinite) : [], logo: pics.logo && pics.logo.complete ? pics.logo : undefined };
   }
@@ -83,7 +83,7 @@ var Player = (function () {
       return p;
     });
     var glow = [];
-    plan3d.forEach(function (p) { [p.base, p.over].forEach(function (f) { if (f && f.engine === "babylon") glow.push(f); }); });
+    plan3d.forEach(function (p) { [p.base, p.over].forEach(function (f) { if (f && (f.engine === "babylon" || f.engine === "pixi")) glow.push(f); }); });
     if (glow.length) waits.push(window.FX.warm(glow));
     window.Blocky.load(Object.assign({}, story, { scenes: three }));
   }
@@ -102,7 +102,7 @@ var Player = (function () {
       var size = 64; font(size, 800);
       size *= Math.min(1, (W - 80) / g.measureText(String(title)).width); font(size, 800);
       g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 24;
-      g.fillStyle = "#fff"; g.fillText(String(title), W / 2, 250 - 30 * EASE.out(clamp(t / .5)));
+      g.fillStyle = "#fff"; g.fillText(String(title), W / 2, 280 - 80 * window.FX.ease(story.scenes[i].titleEase || "back.out", clamp(t / .7)));
       g.shadowColor = "transparent";
     }
   }

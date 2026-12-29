@@ -29,3 +29,5 @@
 - Three engines: `studio/blocky/fx.ts` (Babylon.js glow effects, PlayCanvas objects) + `host.ts` (Three.js characters).
   A 3d story picks `engine` per scene and may add one `overlay` from another engine. Bundled by CI into `assets/studio/engines/`
   (about 4.4 MB). Babylon needs `FX.warm` or its first frame is empty. User's phone is an S24 Ultra; not tried on it yet.
+- Added GSAP (title eases), Cannon-es (`crash`), PixiJS (speed lines, confetti, shock), OGL + GLSL (backgrounds, model-written shader).
+  `engines/fx.js` is now 4.4 MB. Left: GLB/VRM model upload (covers Mixamo/Sketchfab downloads). Rive needs user-made .riv files.

@@ -10,13 +10,16 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreatePolyhedron } from "@babylonjs/core/Meshes/Builders/polyhedronBuilder";
 import * as pc from "playcanvas";
+import * as CANNON from "cannon-es";
+import gsap from "gsap";
+import { shader, initPixi, pixiFrame } from "./extra";
 
 const W = 540, H = 720;
-export const BABYLON = ["galaxy", "portal", "burst"], PLAY = ["coins", "tower", "cube"];
+export const BABYLON = ["galaxy", "portal", "burst"], PLAY = ["coins", "tower", "cube", "crash"];
 const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const ease = (p: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
 type Draw = (t: number) => void;
-export type Spec = { kind: string; colors: string[]; values: number[]; logo?: HTMLImageElement; overlay: boolean };
+export type Spec = { kind: string; colors: string[]; values: number[]; glsl?: string; logo?: HTMLImageElement; overlay: boolean };
 
 const bCanvas = document.createElement("canvas");
 bCanvas.width = W; bCanvas.height = H;
@@ -110,6 +113,24 @@ function playScene(spec: Spec) {
       });
       cam.setLocalPosition(Math.sin(t * 0.25) * 4, 7, 17); cam.lookAt(0, 3, 0);
     };
+  } else if (spec.kind === "crash") {
+    // Cannon-es: a ball knocks a block tower down; simulated once, then replayed
+    const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.8, 0) });
+    const floor = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() });
+    floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(floor);
+    const bodies: CANNON.Body[] = [];
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 3; x++) bodies.push(new CANNON.Body({ mass: 1, shape: new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5)), position: new CANNON.Vec3((x - 1) * 1.02, 0.5 + y * 1.01, 0) }));
+    const ball = new CANNON.Body({ mass: 12, shape: new CANNON.Sphere(0.9), position: new CANNON.Vec3(-9, 3, 0), velocity: new CANNON.Vec3(14, 4, 0) });
+    bodies.push(ball); bodies.forEach((b) => world.addBody(b));
+    const frames = Array.from({ length: 150 }, () => { world.step(1 / 60); world.step(1 / 60); return bodies.map((b) => [...b.position.toArray(), ...b.quaternion.toArray()]); });
+    const parts = bodies.map((b, i) => shape(b === ball ? "sphere" : "box", mat(b === ball ? "#ffc83d" : spec.colors[i % 2])));
+    parts[parts.length - 1].setLocalScale(1.8, 1.8, 1.8);
+    shape("plane", mat("#15152c", 0.3)).setLocalScale(60, 1, 60);
+    pDraw = (t) => {
+      const now = frames[Math.max(0, Math.min(149, Math.floor(t * 30)))];
+      parts.forEach((e, i) => { const [x, y, z, qx, qy, qz, qw] = now[i]; e.setLocalPosition(x, y, z); e.setLocalRotation(qx, qy, qz, qw); });
+      cam.setLocalPosition(2, 6, 19); cam.lookAt(0, 3, 0);
+    };
   } else if (spec.kind === "cube") {
     const box = shape("box", mat(spec.colors[0], 0.25, spec.logo));
     const moons = Array.from({ length: 24 }, (_, i) => shape("sphere", mat(spec.colors[1], 0.8)));
@@ -135,8 +156,10 @@ function playScene(spec: Spec) {
 (window as any).FX = {
   reset() { bKey = pKey = null; },
   // Babylon loads its shaders on first use and draws nothing until then: draw each effect once and wait
+  ease: (name: string, p: number) => (gsap.parseEase(name) || gsap.parseEase("back.out"))(p),
   async warm(specs: Spec[]) {
-    for (const s of specs) {
+    if (specs.some((s: any) => s.engine === "pixi")) await initPixi();
+    for (const s of specs.filter((x: any) => x.engine === "babylon")) {
       (this as any).frame("babylon", s, 1);
       await new Promise((ok) => setTimeout(ok, 250));
       (this as any).frame("babylon", s, 1);
@@ -148,6 +171,8 @@ function playScene(spec: Spec) {
       bDraw!(t);
       return bCanvas;
     }
+    if (engine === "ogl") return shader(spec.kind, spec.glsl || "", spec.colors, t);
+    if (engine === "pixi") return (pixiFrame(spec.kind, spec.colors, t) || document.createElement("canvas"));
     if (pKey !== spec) playScene((pKey = spec));
     pDraw!(t);
     app!.root.syncHierarchy();

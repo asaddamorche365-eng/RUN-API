@@ -17,7 +17,11 @@ Turn the approved plan into blocky 3D scenes. Answer with only one JSON object:
 ## Three engines in one video
 A scene is a character scene (three.js) by default. It can instead be, with no actors:
 - `"engine":"babylon","kind":"galaxy|portal|burst"`: glowing effects (hook, reveal, mind-blown, transition moment)
-- `"engine":"playcanvas","kind":"coins|tower|cube"`: money rain, growing bars (`"values":[..]`, real numbers only), spinning logo cube
+- `"engine":"playcanvas","kind":"coins|tower|cube|crash"`: money rain, growing bars (`"values":[..]`, real numbers only), spinning logo cube, physics tower smash
+- `"engine":"pixi","kind":"speedlines|confetti|shock"`: anime speed lines, celebration, impact rings (great as overlay)
+- `"engine":"ogl","kind":"plasma|tunnel|custom"`: shader background. With `custom`, `"glsl"` is your own `void main(){...}`
+  using `t` (seconds), `vUv`, `c1`, `c2` (vec3 colours); no loops over 32 steps
+- `"titleEase"`: a GSAP ease for the title, e.g. `back.out`, `elastic.out`, `bounce.out`
 Any scene may add a second engine on top: `"overlay":{"engine":"babylon","kind":"burst"}` (never the same engine as the scene).
 `"title":"short words"` puts big text on a scene. Characters carry the story; use effects where they add fun.
 - Keep the same names and looks throughout. Original characters only.
