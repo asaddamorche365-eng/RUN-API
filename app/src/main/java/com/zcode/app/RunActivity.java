@@ -64,6 +64,7 @@ public class RunActivity extends Activity {
         row.addView(link("⚙ Key / token", v -> settings()), new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(link("📄 File dekho", v -> review()), new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(link("Chat", v -> startActivity(new Intent(this, ChatActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(link("🎬 Studio", v -> startActivity(new Intent(this, StudioActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
         column.addView(row);
         root.addView(column);
         setContentView(root);

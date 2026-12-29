@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; img-src data:">
+<style>
+body{margin:0;padding:12px;background:#07070a;color:#fff;font-family:sans-serif}
+canvas{width:100%;max-height:68vh;object-fit:contain;border-radius:14px;background:#111}
+.row{display:flex;gap:8px;margin-top:10px;align-items:center}
+button,select{background:#1c1c24;color:#fff;border:0;border-radius:10px;padding:12px 14px;font-size:14px}
+input[type=range]{flex:1;accent-color:#7c5cff}
+textarea{width:100%;box-sizing:border-box;height:110px;margin-top:10px;background:#111117;color:#fff;border:1px solid #333;border-radius:10px;padding:8px}
+#msg{color:#ff8a8a;font-size:13px;margin-top:6px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="row"><button id="play">▶</button><input id="seek" type="range" min="0" max="1000" value="0"><span id="time"></span></div>
+<div class="row"><select id="ex"></select><button id="load">Niche paste kora story chalao</button></div>
+<textarea id="json" placeholder="story.json ekhane paste koro"></textarea>
+<div id="msg"></div>
+<script src="examples.js"></script><script src="player.js"></script><script src="ui.js"></script>
+</body></html>
