@@ -14,4 +14,10 @@ Turn the approved plan into blocky 3D scenes. Answer with only one JSON object:
 - face: neutralTalk laugh bigHappy angryTalk angryFrown smug hollowShock deadpan blank worried disgust scream nervous grittedAngry happyArcs dotSmile
 - gesture: rest shrugOut wave handUpQuick pointUp armsUp castForward castUpBoth reachForward presentPlate cheerLoop
 - Act the line: face and gesture must change with the story. `walk` true to enter the scene.
+## Three engines in one video
+A scene is a character scene (three.js) by default. It can instead be, with no actors:
+- `"engine":"babylon","kind":"galaxy|portal|burst"`: glowing effects (hook, reveal, mind-blown, transition moment)
+- `"engine":"playcanvas","kind":"coins|tower|cube"`: money rain, growing bars (`"values":[..]`, real numbers only), spinning logo cube
+Any scene may add a second engine on top: `"overlay":{"engine":"babylon","kind":"burst"}` (never the same engine as the scene).
+`"title":"short words"` puts big text on a scene. Characters carry the story; use effects where they add fun.
 - Keep the same names and looks throughout. Original characters only.

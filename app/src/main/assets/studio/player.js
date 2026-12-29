@@ -60,8 +60,51 @@ var Player = (function () {
     if (document.fonts) ["StudioAnek", "StudioSora", "StudioBaloo"].forEach(function (f) {
       waits.push(document.fonts.load("700 40px " + f, "Aঅ").catch(function () {}));
     });
-    if (story.mode === "3d") window.Blocky.load(story);
+    if (story.mode === "3d") load3d();
     return duration();
+  }
+
+  // scene.engine picks three (characters, default), babylon or playcanvas; scene.overlay adds a second engine on top
+  var FXKINDS = { babylon: ["galaxy", "portal", "burst"], playcanvas: ["coins", "tower", "cube"] };
+  function fxSpec(o, over) {
+    if (!o || !FXKINDS[o.engine]) return null;
+    var list = FXKINDS[o.engine], c = [story.palette.accent, story.palette.accent2];
+    return { engine: o.engine, kind: list.indexOf(o.kind) < 0 ? list[0] : o.kind, overlay: over,
+      colors: c.map(function (x, i) { return /^#[0-9a-f]{6}$/i.test(x) ? x : ["#7c5cff", "#2fe6c8"][i]; }),
+      values: Array.isArray(o.values) ? o.values.map(Number).filter(isFinite) : [], logo: pics.logo && pics.logo.complete ? pics.logo : undefined };
+  }
+  var plan3d = [];
+  function load3d() {
+    var three = [], at = 0;
+    window.FX.reset();
+    plan3d = story.scenes.map(function (sc) {
+      var p = { base: fxSpec(sc, false), over: fxSpec(sc.overlay, true), from: at };
+      if (!p.base) { three.push(sc); at += Math.max(15, Math.round(sc.dur * 30)) / 30; }
+      return p;
+    });
+    var glow = [];
+    plan3d.forEach(function (p) { [p.base, p.over].forEach(function (f) { if (f && f.engine === "babylon") glow.push(f); }); });
+    if (glow.length) waits.push(window.FX.warm(glow));
+    window.Blocky.load(Object.assign({}, story, { scenes: three }));
+  }
+  function draw3d(i, t) {
+    var p = plan3d[i];
+    if (p.base) g.drawImage(window.FX.frame(p.base.engine, p.base, t), 0, 0, W, H);
+    else g.drawImage(window.Blocky.frame(p.from + Math.min(t, Math.max(15, Math.round(story.scenes[i].dur * 30)) / 30 - .02)), 0, 0, W, H);
+    // one WebGL canvas per library, so an overlay must use a different library from the base
+    if (p.over && (!p.base || p.base.engine !== p.over.engine)) {
+      g.save(); g.globalCompositeOperation = "screen";
+      g.drawImage(window.FX.frame(p.over.engine, p.over, t), 0, 0, W, H);
+      g.restore();
+    }
+    var title = story.scenes[i].title;
+    if (title) {
+      var size = 64; font(size, 800);
+      size *= Math.min(1, (W - 80) / g.measureText(String(title)).width); font(size, 800);
+      g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 24;
+      g.fillStyle = "#fff"; g.fillText(String(title), W / 2, 250 - 30 * EASE.out(clamp(t / .5)));
+      g.shadowColor = "transparent";
+    }
   }
 
   function ready() { return Promise.all(waits); }
@@ -435,10 +478,7 @@ var Player = (function () {
     var sc = story.scenes[i], prev = story.scenes[i - 1], kind = sc.transition || "fade";
     var p = prev && kind !== "cut" ? EASE.inout(clamp(t / TRANS)) : 1;
     g.save(); g.clearRect(0, 0, W, H);
-    if (story.mode === "3d") {
-      g.drawImage(window.Blocky.frame(Math.max(0, Math.min(time, duration() - .001))), 0, 0, W, H);
-      logo(sc); caption(sc, t); g.restore(); return;
-    }
+    if (story.mode === "3d") { draw3d(i, t); logo(sc); caption(sc, t); g.restore(); return; }
     backdrop(time);
     if (p < 1) {
       g.save();

@@ -76,6 +76,7 @@ const canvas = document.createElement("canvas");
 let engine: Engine | null = null, total = 0;
 (window as any).Blocky = {
   load(story: any) {
+    if (!story.scenes.length) return;
     const file = build(story);
     engine?.dispose();
     engine = new Engine(canvas, W, H, "reel", file);

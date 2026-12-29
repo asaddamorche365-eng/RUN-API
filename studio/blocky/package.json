@@ -2,8 +2,15 @@
   "name": "studio-blocky",
   "private": true,
   "scripts": {
-    "build": "NODE_PATH=node_modules esbuild host.ts --bundle --minify --format=iife --loader:.json=json --outfile=../../app/src/main/assets/studio/blocky.js"
+    "build": "NODE_PATH=node_modules esbuild host.ts fx.ts --bundle --minify --format=iife --loader:.json=json --outdir=../../app/src/main/assets/studio/engines"
   },
-  "dependencies": { "three": "0.187.0", "zod": "3.25.76" },
-  "devDependencies": { "esbuild": "0.25.10" }
+  "dependencies": {
+    "@babylonjs/core": "9.39.0",
+    "playcanvas": "2.24.4",
+    "three": "0.187.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  }
 }

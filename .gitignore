@@ -3,4 +3,4 @@ build/
 *.apk
 local.properties
 studio/blocky/node_modules/
-app/src/main/assets/studio/blocky.js
+app/src/main/assets/studio/engines/
