@@ -152,6 +152,14 @@ final class Runner {
             + "4) Add a third video card in the same style using R.raw.browse_clip (the file already exists), with its own mute button: title 'Browse anything on MEMOO', "
             + "small line 'X or any website, with ads blocked.', and a button 'Start browsing' that opens the Random tab. Add that callback to HomeScreen and wire it in MemooApp.kt.\\n"
             + "Keep every other feature working.";
+    private static final String DOTS = "MIMI still does not look right. Replace her drawing completely with a dithered bitmap portrait in the style of images 'dotgirl' and 'bitmap' ('miminow' is the current look). "
+            + "She stays an ORIGINAL character: take only the dot technique and mood from the references, copy no face, pose or composition.\\n"
+            + "1) How to draw: paint her in smooth grey tones (soft gradients for face, long flowing hair, eyes, shoulders, jacket) into a small offscreen bitmap, about 150 x 190 pixels, "
+            + "then turn it into dots with a 4x4 Bayer ordered dither. Draw lit pixels as tiny square mint dots on the dark background and scale up with no smoothing.\\n"
+            + "2) Make the face the best part: well proportioned large eyes with highlights, small nose and mouth, clear hair locks. No thick outlines.\\n"
+            + "3) Animate with a few cached frames: blink, hair ends drifting, a slow shimmer across the dots, an occasional grin. A sheathed sword hilt shows behind one shoulder.\\n"
+            + "4) Use her for the empty API chat (large on the right, the text stays on the left and readable), the small avatar (tighter face crop) and the popup.\\n"
+            + "Keep her personality, every action and the provider avatars.";
     static final String[][] STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
@@ -185,7 +193,8 @@ final class Runner {
             {"Compact API chat, anime Agent", COMPACT, "addprovider keys apichat style1 style2 style3 style4", "=components/ChatAvatar.kt =screens/ApiChatScreen.kt =screens/ApiSettingsDialog.kt", "edit"},
             {"MIMI, anime avatars, new chat page", MIMI, "mimibar mimiempty style1 style4", "+components/Mimi.kt =components/ChatAvatar.kt =screens/ApiChatScreen.kt screens/ApiSettingsDialog.kt", "edit"},
             {"MIMI: lively redesign + fun personality", MIMI2, "", "=components/Mimi.kt =components/ChatAvatar.kt screens/ApiChatScreen.kt app/src/main/java/com/memoo/app/api/ApiAgent.kt app/src/main/java/com/memoo/app/api/ApiChat.kt", "edit"},
-            {"Home: new text, buttons, Browse video card", HOME, "homebox homebuttons", "screens/HomeScreen.kt MemooApp.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"}};
+            {"Home: new text, buttons, Browse video card", HOME, "homebox homebuttons", "screens/HomeScreen.kt MemooApp.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"},
+            {"MIMI: dot bitmap portrait", DOTS, "miminow dotgirl bitmap", "=components/Mimi.kt =components/ChatAvatar.kt screens/ApiChatScreen.kt", "edit"}};
 
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
@@ -396,7 +405,10 @@ final class Runner {
         Map<String, String> changed = new LinkedHashMap<>();
         while (m.find()) {
             String path = m.group(3), code = m.group(4);
-            if (!paths.contains(path)) continue;
+            if (!paths.contains(path)) {
+                for (String known : paths) if (known.endsWith("/" + path)) path = known;
+                if (!paths.contains(path)) continue;
+            }
             String now = changed.containsKey(path) ? changed.get(path) : old.get(path);
             if (s.length > 4 && m.group(2).equals("edit")) {
                 Matcher e = Pattern.compile("(?ms)^<<<<<<< ?\\w*\\n(.*?)^=======\\n(.*?)^>>>>>>> ?\\w*$\\n?").matcher(code);
@@ -412,14 +424,16 @@ final class Runner {
                 }
             } else {
                 // Edit steps may only send a whole file when it is new or marked "="
-                if (s.length > 4 && now != null && !whole.contains(path)) continue;
-                if (now != null && code.length() < now.length() / 2) { ready.delete(); throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni."); }
+                                if (now != null && code.length() < now.length() / 2) { ready.delete(); throw new IOException(s[0] + ": file onek chhoto ashche, commit hoyni."); }
                 changed.put(path, code);
             }
         }
         for (Map.Entry<String, String> f : changed.entrySet())
             items.put(new JSONObject().put("path", f.getKey()).put("mode", "100644").put("type", "blob").put("content", f.getValue()));
-        if (items.length() == 0) { ready.delete(); throw new IOException(s[0] + ": kono file ashe ni."); }
+        if (items.length() == 0) {
+            ready.delete();
+            throw new IOException(s[0] + ": kono file ashe ni. AI bolche: " + answer.substring(0, Math.min(200, answer.length())));
+        }
         status = label + ": commit korchi...";
         String git = REPO + "/git/";
         String head = new JSONObject(api(p, git + "ref/heads/" + BRANCH, null)).getJSONObject("object").getString("sha");
