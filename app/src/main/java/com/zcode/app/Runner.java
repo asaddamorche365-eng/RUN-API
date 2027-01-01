@@ -12,9 +12,9 @@ import java.util.regex.*;
 
 // Runs the redesign steps one by one. Static, so it keeps going if the screen is recreated.
 final class Runner {
-    private static final String REPO = "/repos/asaddamorche365-eng/x-reply-apk";
-    private static final String UI = "app/src/main/java/com/memoo/app/ui/";
-    private static final String BRANCH = "zcode-changes";
+    private static String REPO = "/repos/asaddamorche365-eng/x-reply-apk";
+    private static String UI = "app/src/main/java/com/memoo/app/ui/";
+    private static String BRANCH = "zcode-changes";
     private static final String PROMPT = "You are redesigning the UI of the Android app MEMOO (Kotlin, Jetpack Compose). It does AI X (Twitter) replies, collects X links from Telegram and has chat.\n"
             + "Design: dark, near-monochrome halftone / dot-matrix look with one accent colour, an 'agent automation at work' feel (flowing connections, pulses), consistent shapes and icons, smooth animations (screen enter, press scale, list items, typing, loading). Animate transform and alpha where possible.\n"
             + "Rules: change only the UI. Keep every feature, button, public function signature, state and data call working. No new libraries. Keep the name MEMOO. "
@@ -160,7 +160,7 @@ final class Runner {
             + "3) Animate with a few cached frames: blink, hair ends drifting, a slow shimmer across the dots, an occasional grin. A sheathed sword hilt shows behind one shoulder.\\n"
             + "4) Use her for the empty API chat (large on the right, the text stays on the left and readable), the small avatar (tighter face crop) and the popup.\\n"
             + "Keep her personality, every action and the provider avatars.";
-    static final String[][] STEPS = {
+    private static final String[][] MEMOO_STEPS = {
             {"Theme, nav bar, icons", "new theme, animated bottom nav bar and matching icons.", "home1", "theme/Theme.kt components/GlassNavBar.kt components/Ui.kt MemooApp.kt"},
             {"Home", "animated home screen.", "home1 home2", "screens/HomeScreen.kt"},
             {"Agent", "animated agent accounts screen with an icon for each app.", "agent", "screens/AgentScreen.kt"},
@@ -196,6 +196,48 @@ final class Runner {
             {"Home: new text, buttons, Browse video card", HOME, "homebox homebuttons", "screens/HomeScreen.kt MemooApp.kt ~app/src/main/java/com/memoo/app/api/ApiStore.kt", "edit"},
             {"MIMI: dot bitmap portrait", DOTS, "miminow dotgirl bitmap", "=components/Mimi.kt =components/ChatAvatar.kt screens/ApiChatScreen.kt", "edit"}};
 
+    // ROXSLOB work: Godot game. The live branch is godot-rewrite (main is the old web game).
+    private static final String ROX_PROMPT = "You are improving ROXSLOB, a Godot 4.3 mobile multiplayer game written in GDScript. "
+            + "Do NOT return whole existing files. A NEW file is returned complete in a block starting with ```gdscript followed by its exact full path. "
+            + "A change to an existing file is returned in a block starting with ```edit followed by the exact full path, holding one or more parts written exactly as:\n"
+            + "<<<<<<< OLD\nlines copied exactly from the file, enough to occur only once\n=======\nreplacement lines\n>>>>>>> NEW\n"
+            + "GDScript is indented with tabs: keep them. The code is built and released without review, so use only valid Godot 4.3 APIs and typed code that parses. "
+            + "Keep every feature, public function, signal and network message working. Do not add large assets.\n\nThis step: ";
+    private static final String ROX_BODY = "Make every character better: physics, movement and hair. This covers the local player, remote players, "
+            + "the built-in blocky avatar with all its hair styles and every .glb skin.\n"
+            + "1) Movement: smooth acceleration and stopping instead of instant speed, natural turning with a slight body lean, "
+            + "a walk/run cycle whose stride matches the real ground speed so feet do not slide, arm swing, idle breathing, and clear jump, fall and landing poses.\n"
+            + "2) Physics: snappier jump with stronger gravity while falling, short coyote time and jump buffering, stable on stairs and slopes, no jitter. "
+            + "Keep the top speed and jump height about the same, and do not break flying, skating, sitting, vehicles, the dragon or partner acts.\n"
+            + "3) Hair: better shape and shading, and hair that moves with walking, turning, jumping and wind (damped spring, cheap enough for low-end phones; "
+            + "reuse it for all styles). Hair must not pass badly through the face or shoulders. A .glb skin with hair built into its mesh is animated only if that can be done safely.\n"
+            + "Remote players must look the same as the local player.";
+    private static final String[][] ROX_STEPS = {
+            {"Character physics, movement, hair", ROX_BODY, "", "godot/scripts/character.gd godot/scripts/blocky.gd godot/scripts/hair.gd "
+                    + "godot/scripts/player.gd godot/scripts/remote_player.gd godot/scripts/autoload/avatar_motion.gd +godot/scripts/hair_motion.gd "
+                    + "~godot/scripts/sitting.gd ~godot/scripts/net_sync.gd ~godot/scripts/emotes.gd ~godot/scripts/acts.gd "
+                    + "~godot/scripts/face.gd ~godot/scripts/dress.gd ~godot/scripts/character_edit.gd", "edit"}};
+
+    static String[][] STEPS = MEMOO_STEPS;
+    private static boolean rox;
+    private static String doneKey = "done";
+
+    // Each work keeps its own repo, steps and progress. Never changes while a step is running.
+    static synchronized void select(boolean roxslob) {
+        if (running) return;
+        rox = roxslob;
+        REPO = "/repos/asaddamorche365-eng/" + (rox ? "ROXSLRB" : "x-reply-apk");
+        UI = rox ? "godot/" : "app/src/main/java/com/memoo/app/ui/";
+        BRANCH = rox ? "godot-rewrite" : "zcode-changes";
+        STEPS = rox ? ROX_STEPS : MEMOO_STEPS;
+        doneKey = rox ? "done_rox" : "done";
+        status = "Ready";
+    }
+
+    static boolean rox() { return rox; }
+    static String doneKey() { return doneKey; }
+    private static String tmp(String kind, int index) { return (rox ? "rox_" : "") + kind + index + ".txt"; }
+
     static volatile boolean running, stopping;
     static volatile String status = "Ready";
     private static volatile HttpURLConnection live;
@@ -218,7 +260,7 @@ final class Runner {
                 status = "Repo ready korchi...";
                 branch(p);
                 for (int i = 0; i < STEPS.length && !stopping; i++) {
-                    if ((p.getInt("done", 0) & 1 << i) != 0) continue;
+                    if ((p.getInt(doneKey, 0) & 1 << i) != 0) continue;
                     boolean ok;
                     for (int attempt = 1; ; attempt++) {
                         try {
@@ -234,9 +276,9 @@ final class Runner {
                         }
                     }
                     if (!ok) return;
-                    p.edit().putInt("done", p.getInt("done", 0) | 1 << i).commit();
+                    p.edit().putInt(doneKey, p.getInt(doneKey, 0) | 1 << i).commit();
                     // Stop after every step so the files can be reviewed first
-                    if (p.getInt("done", 0) != (1 << STEPS.length) - 1) {
+                    if (p.getInt(doneKey, 0) != (1 << STEPS.length) - 1) {
                         status = "✓ " + STEPS[i][0] + " shesh. File dekho, tarpor Next chapo.";
                         return;
                     }
@@ -261,12 +303,13 @@ final class Runner {
             api(p, REPO + "/git/refs", new JSONObject().put("ref", "refs/heads/" + BRANCH).put("sha", sha));
             return;
         }
-        api(p, REPO + "/merges", new JSONObject().put("base", BRANCH).put("head", "main"));
+        // The Godot branch is the live one: the old web main must never be merged into it
+        if (!rox) api(p, REPO + "/merges", new JSONObject().put("base", BRANCH).put("head", "main"));
     }
 
     private static String path(String entry) {
         String f = entry.replaceFirst("^[+=~]", "");
-        return f.startsWith("app/") ? f : UI + f;
+        return f.startsWith("app/") || f.startsWith("godot/") ? f : UI + f;
     }
 
     // Paths of a step's files; mark "" = all files the step may change
@@ -289,16 +332,16 @@ final class Runner {
         List<String> paths = files(index);
         // Later steps see the new theme but may not rewrite it
         List<String> readOnly = marked(index, "~");
-        if (index > 0) readOnly.add(UI + "theme/Theme.kt");
+        if (!rox && index > 0) readOnly.add(UI + "theme/Theme.kt");
         List<String> fresh = marked(index, "+");
         List<String> all = new ArrayList<>(paths);
         all.addAll(readOnly);
         Map<String, String> old = new HashMap<>();
-        StringBuilder text = new StringBuilder((edit ? EDIT_PROMPT : PROMPT) + s[1] + "\n\n");
+        StringBuilder text = new StringBuilder((rox ? ROX_PROMPT : edit ? EDIT_PROMPT : PROMPT) + s[1] + "\n\n");
         for (String path : marked(index, "="))
             text.append("You may return this file complete instead of as edits: ").append(path).append('\n');
         // Files whose edits did not apply last time are asked for complete
-        File retry = new File(app.getFilesDir(), "whole_" + index + ".txt");
+        File retry = new File(app.getFilesDir(), tmp("whole_", index));
         if (retry.exists())
             for (String path : new String(all(new FileInputStream(retry)), StandardCharsets.UTF_8).split("\n"))
                 text.append("Return this file COMPLETE in a ```kotlin block, do not use edit blocks for it: ").append(path).append('\n');
@@ -323,8 +366,8 @@ final class Runner {
             estimate += 3000;
         }
         // partial: reply that was cut off. ready: full reply that is not committed yet
-        File partial = new File(app.getFilesDir(), "partial_" + index + ".txt");
-        File ready = new File(app.getFilesDir(), "ready_" + index + ".txt");
+        File partial = new File(app.getFilesDir(), tmp("partial_", index));
+        File ready = new File(app.getFilesDir(), tmp("ready_", index));
         if (ready.exists()) return commit(app, p, index, label, paths, old, new String(all(new FileInputStream(ready)), StandardCharsets.UTF_8), ready);
         String prior = partial.exists() ? new String(all(new FileInputStream(partial)), StandardCharsets.UTF_8) : "";
         prior = prior.substring(0, prior.lastIndexOf('\n') + 1);
@@ -397,7 +440,7 @@ final class Runner {
                                   String answer, File ready) throws Exception {
         String[] s = STEPS[index];
         List<String> whole = new ArrayList<>(marked(index, "="));
-        File retry = new File(app.getFilesDir(), "whole_" + index + ".txt");
+        File retry = new File(app.getFilesDir(), tmp("whole_", index));
         if (retry.exists()) whole.addAll(Arrays.asList(new String(all(new FileInputStream(retry)), StandardCharsets.UTF_8).split("\n")));
 
         JSONArray items = new JSONArray();
@@ -439,7 +482,7 @@ final class Runner {
         String head = new JSONObject(api(p, git + "ref/heads/" + BRANCH, null)).getJSONObject("object").getString("sha");
         String base = new JSONObject(api(p, git + "commits/" + head, null)).getJSONObject("tree").getString("sha");
         String tree = new JSONObject(api(p, git + "trees", new JSONObject().put("base_tree", base).put("tree", items))).getString("sha");
-        String commit = new JSONObject(api(p, git + "commits", new JSONObject().put("message", "New UI: " + s[0])
+        String commit = new JSONObject(api(p, git + "commits", new JSONObject().put("message", rox ? "godot: " + s[0] + " (Z Code) [build]" : "New UI: " + s[0])
                 .put("tree", tree).put("parents", new JSONArray().put(head)))).getString("sha");
         HttpURLConnection c = github(p, git + "refs/heads/" + BRANCH);
         c.setRequestMethod("PATCH");

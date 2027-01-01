@@ -14,7 +14,7 @@ public class RunActivity extends Activity {
     private static final String[] MODELS = {"gpt-6.3-astra", "gpt-6.2-astra"};
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
-    private TextView status, steps, tokens, start;
+    private TextView status, steps, tokens, start, work;
     private ProgressBar progress;
     private final Runnable tick = new Runnable() {
         public void run() {
@@ -30,6 +30,7 @@ public class RunActivity extends Activity {
         getWindow().setStatusBarColor(0xff07070a);
         getWindow().setNavigationBarColor(0xff07070a);
 
+        Runner.select(prefs.getBoolean("rox", false));
         FrameLayout root = new FrameLayout(this);
         root.addView(new AgentView(this));
         LinearLayout column = new LinearLayout(this);
@@ -40,6 +41,8 @@ public class RunActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
         card.setBackground(shape(0xee111117, 20));
+        work = link("", v -> pickWork());
+        card.addView(work);
         status = text(14, 0xffffffff);
         card.addView(status);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -100,7 +103,7 @@ public class RunActivity extends Activity {
     }
 
     private void update() {
-        int done = prefs.getInt("done", 0), count = 0;
+        int done = prefs.getInt(Runner.doneKey(), 0), count = 0;
         StringBuilder list = new StringBuilder();
         for (int i = 0; i < Runner.STEPS.length; i++) {
             boolean ok = (done & 1 << i) != 0;
@@ -109,10 +112,21 @@ public class RunActivity extends Activity {
             list.append(ok ? "● " : "○ ").append(Runner.STEPS[i][0]).append(i < Runner.STEPS.length - 1 ? "\n" : "");
         }
         steps.setText(list);
+        progress.setMax(Runner.STEPS.length);
         progress.setProgress(count);
+        work.setText("Work: " + (Runner.rox() ? "ROXSLOB" : "MEMOO") + "  ▾");
         status.setText(Runner.running ? Runner.status : count + "/" + Runner.STEPS.length + " · " + Runner.status);
         tokens.setText(String.format(Locale.US, "Aj: %,d / %,d token · 6 AM e reset", Budget.used(this), Budget.cap(this)));
         start.setText(Runner.running ? "■ Stop" : Budget.left(this) < 100000 ? "Force start" : next(done));
+    }
+
+    private void pickWork() {
+        if (Runner.running) { toast("Age Stop koro"); return; }
+        dialog("Kon Work?").setItems(new String[]{"MEMOO", "ROXSLOB"}, (d, w) -> {
+            prefs.edit().putBoolean("rox", w == 1).apply();
+            Runner.select(w == 1);
+            update();
+        }).show();
     }
 
     private String next(int done) {
@@ -124,7 +138,7 @@ public class RunActivity extends Activity {
 
     // Finished steps -> their files -> the code, read from the work branch
     private void review() {
-        int done = prefs.getInt("done", 0);
+        int done = prefs.getInt(Runner.doneKey(), 0);
         java.util.List<Integer> ready = new java.util.ArrayList<>();
         java.util.List<String> names = new java.util.ArrayList<>();
         for (int i = 0; i < Runner.STEPS.length; i++)
@@ -140,7 +154,7 @@ public class RunActivity extends Activity {
         dialog(Runner.STEPS[step][0]).setItems(names, (d, w) -> show(paths.get(w), names[w]))
                 .setNeutralButton("Ei step abar banao", (d, w) -> {
                     if (Runner.running) { toast("Age Stop koro"); return; }
-                    prefs.edit().putInt("done", prefs.getInt("done", 0) & ~(1 << step)).commit();
+                    prefs.edit().putInt(Runner.doneKey(), prefs.getInt(Runner.doneKey(), 0) & ~(1 << step)).commit();
                     toast("Next chaple abar banabe, token khoroch hobe");
                 }).setNegativeButton("Close", null).show();
     }
@@ -193,9 +207,9 @@ public class RunActivity extends Activity {
     private void press() {
         if (Runner.running) { Runner.stop(); return; }
         if (prefs.getString("key", "").isEmpty() || prefs.getString("token", "").isEmpty()) { settings(); return; }
-        if (prefs.getInt("done", 0) == (1 << Runner.STEPS.length) - 1) {
+        if (prefs.getInt(Runner.doneKey(), 0) == (1 << Runner.STEPS.length) - 1) {
             dialog("Sob step shesh. Abar shuru theke korbo? Abar token khoroch hobe.").setNegativeButton("Na", null)
-                    .setPositiveButton("Ha", (d, w) -> { prefs.edit().putInt("done", 0).commit(); press(); }).show();
+                    .setPositiveButton("Ha", (d, w) -> { prefs.edit().putInt(Runner.doneKey(), 0).commit(); press(); }).show();
             return;
         }
         if (Budget.left(this) < 100000) {
@@ -231,7 +245,7 @@ public class RunActivity extends Activity {
 
     private void settings() {
         EditText key = field("OpenAI API key", prefs.getString("key", ""));
-        EditText token = field("GitHub token (x-reply-apk)", prefs.getString("token", ""));
+        EditText token = field("GitHub token (x-reply-apk + ROXSLRB)", prefs.getString("token", ""));
         Spinner model = new Spinner(this);
         model.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, MODELS));
         model.setSelection(MODELS[1].equals(prefs.getString("astra", "")) ? 1 : 0);
